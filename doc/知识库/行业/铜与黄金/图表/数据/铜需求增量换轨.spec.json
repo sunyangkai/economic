@@ -1,0 +1,22 @@
+{
+  "title": "2026 年铜需求增量换轨：算力接棒光伏",
+  "subtitle": "中国铜需求分赛道同比增量（万吨）｜算力单赛道增量超过其余五大新兴赛道总和",
+  "width": 1500,
+  "height": 640,
+  "scale": 2,
+  "output": "doc/知识库/行业/铜与黄金/图表/图片/铜需求增量换轨.png",
+  "theme": { "colors": ["#2c6fbb"] },
+  "panels": [
+    {
+      "title": "增量：算力 +50.2 万吨、汽车 +14.8、储能 +12.1；减量：光伏 -24.2、风电 -4.6",
+      "categories": ["算力（AI 数据中心）", "汽车", "储能", "风电", "光伏"],
+      "yLabel": "同比增量 万吨",
+      "valueFormat": { "decimals": 1, "showSign": true },
+      "labelFormat": { "decimals": 1, "showSign": true },
+      "series": [
+        { "name": "同比增量", "type": "bar", "data": [50.2, 14.8, 12.1, -4.6, -24.2], "label": true, "color": "#2c6fbb" }
+      ],
+      "zeroLine": true
+    }
+  ]
+}
