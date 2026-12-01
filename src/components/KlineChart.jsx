@@ -72,13 +72,15 @@ const PAN_MAX_RATIO = 0.25;
  * @param {number[]} props.maPeriods 要绘制的均线周期（默认 [20]）
  * @param {string} [props.periodLabel] 周期标签，用于副标题
  * @param {boolean} [props.hollow=true] K 线是否空心（true = 只描边不填充；false = 实心柱）
+ * @param {{name:string, values:Array<number|null>, color:string}|null} [props.overlay=null]
+ *   叠加品种线（已由 tools/overlay.js 归一化到主图价格基准上）。画在主图，用独立颜色区分。
  * @param {number|null} [props.virtualVolume=null] 当日「虚拟成交量」——按昨日同刻占全天比例外推的
  *   今日全天量（口径见 tools/volumeCompare.js 的 paceVolume）。仅**日线**有意义：
  *   传入后会在成交量副图最后一根柱子上叠一根虚线空心柱，高度即该预估值。
  *   分钟线 / 周线 / 月线传 null（那几个周期"今日全天"的语义不成立）。
  */
 export default function KlineChart({
-  candles, title, maPeriods, periodLabel, hollow = true, virtualVolume = null,
+  candles, title, maPeriods, periodLabel, hollow = true, virtualVolume = null, overlay = null,
 }) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
@@ -227,6 +229,41 @@ export default function KlineChart({
       splitLine: axisBase.splitLine,
     }));
 
+    /**
+     * 叠加品种线：画在**主图**（grid 0），值已由 tools/overlay.js 归一化到个股价格基准，
+     * 因此可以直接共用个股的价格轴。lineStyle 用对比色 + 加粗，避免与 MA 线混淆。
+     */
+    /**
+     * 叠加品种：**K 线柱**（不是折线），与主 K 线在同一横向位置上下重叠。
+     *
+     * 为什么能重叠而不挤占：两组数据都挂在同一个类目 X 轴上，candlestick 的
+     * `barGap: '-100%'` 会让第二组柱站到第一组的同一 x 中心，于是形成
+     * 「纵向错开、横向同心」的叠加效果——归一化后两者价格区间不同，视觉上自然分离。
+     *
+     * 颜色用叠加品种自己的色系（只描边不填充），避免与主 K 线的红绿涨跌混淆。
+     */
+    const overlayValues = overlay && Array.isArray(overlay.values) ? overlay.values : null;
+    const overlaySeries = overlayValues && overlayValues.some((v) => v != null)
+      ? {
+        name: overlay.name,
+        type: 'candlestick',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: overlayValues,
+        barGap: '-100%',        // 与主 K 线同一 x 位置重叠
+        barMaxWidth: 14,
+        z: 4,
+        itemStyle: {
+          // 空心化：只用叠加品种的颜色描边，保留主 K 线的红绿可读性
+          color: 'transparent',
+          color0: 'transparent',
+          borderColor: overlay.color,
+          borderColor0: overlay.color,
+          borderWidth: 1,
+        },
+      }
+      : null;
+
     /* ── 副图序列 ───────────────────────────────────────────── */
     const volumeSeries = {
       name: '成交量',
@@ -295,6 +332,21 @@ export default function KlineChart({
           <div style="display:flex;justify-content:space-between;gap:16px"><span>收</span><span>${c.close.toFixed(2)}</span></div>
           <div style="display:flex;justify-content:space-between;gap:16px"><span>涨跌</span><span style="color:${chgColor}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</span></div>
           <div style="display:flex;justify-content:space-between;gap:16px"><span>量</span><span>${fmtVolume(c.volume)}</span></div>
+          ${overlaySeries ? (() => {
+            const ov = overlaySeries.data[idx];
+            if (ov == null) return '';
+            // candlestick 数据是 [open, close, low, high]，相对强弱用 close 对首个有效 close
+            const ovClose = Array.isArray(ov) ? ov[1] : ov;
+            const firstOv = overlaySeries.data.find((v) => v != null);
+            const firstClose = Array.isArray(firstOv) ? firstOv[1] : firstOv;
+            const ovPct = firstClose ? ((ovClose - firstClose) / firstClose) * 100 : null;
+            return `<div style="border-top:1px solid #2b323d;margin-top:4px;padding-top:4px">
+              <div style="display:flex;justify-content:space-between;gap:16px">
+                <span style="color:${overlaySeries.itemStyle.borderColor}">${overlaySeries.name}</span>
+                <span style="color:${overlaySeries.itemStyle.borderColor}">${ovPct == null ? '—' : `${ovPct >= 0 ? '+' : ''}${ovPct.toFixed(2)}%`}</span>
+              </div>
+            </div>`;
+          })() : ''}
           ${maLines ? `<div style="border-top:1px solid #2b323d;margin-top:4px;padding-top:4px">${maLines}</div>` : ''}
         </div>`;
     };
@@ -323,7 +375,7 @@ export default function KlineChart({
         itemWidth: 14,
         itemHeight: 8,
         textStyle: { fontSize: 11, color: '#8b93a1' },
-        data: [...maNames, '成交量', ...(hasVirtual ? ['虚拟成交量'] : [])],
+        data: [...maNames, ...(overlaySeries ? [overlay.name] : []), '成交量', ...(hasVirtual ? ['虚拟成交量'] : [])],
         selected: { 成交量: true, ...(hasVirtual ? { 虚拟成交量: true } : {}) },
       },
       tooltip: {
@@ -410,13 +462,14 @@ export default function KlineChart({
           },
         },
         ...maSeries,
+        ...(overlaySeries ? [overlaySeries] : []),
         ...(hasVirtual ? [virtualVolumeSeries] : []),
         volumeSeries,
       ],
     };
 
     chart.setOption(option, true);
-  }, [candles, title, maPeriods, periodLabel, hollow, virtualVolume]);
+  }, [candles, title, maPeriods, periodLabel, hollow, virtualVolume, overlay]);
 
   // aria-label 同时承担无障碍说明与"当前图表口径"的可读描述
   return (

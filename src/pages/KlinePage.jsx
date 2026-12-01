@@ -5,9 +5,21 @@ import IntradayChart from '../components/IntradayChart.jsx';
 import { getKline, PERIODS, ADJUSTS, supportsAdjust, displayCode, getPeriod } from '../../api/kline.js';
 import { getIntradayTrend } from '../../api/trends.js';
 import { compareIntradayVolumes } from '../../tools/volumeCompare.js';
+import { normalizeDailyOHLC, normalizeIntradayOverlay } from '../../tools/overlay.js';
 import { fmtPrice, fmtPct, fmtVolume, fmtAmount, trendColor, normalizeInput } from '../utils/format.js';
 
 const MA_OPTIONS = [5, 10, 20, 30, 60];
+/**
+ * 可叠加的指数品种（用于「叠加」抽屉）。
+ * 归一化后画在主图 / 分时图上，口径见 tools/overlay.js。
+ */
+const OVERLAY_OPTIONS = [
+  { key: 'hs300', label: '沪深300', code: 'sh000300', color: '#f5a623' },
+  { key: 'cyb50', label: '创业板50', code: 'sz399673', color: '#5b9bf8' },
+  { key: 'kc50', label: '科创50', code: 'sh000688', color: '#c07ff0' },
+  { key: 'sz50', label: '上证50', code: 'sh000016', color: '#38b2ac' },
+];
+
 /**
  * 自选股清单（固定写入，收在「快捷」抽屉里）。
  * 代码已用腾讯快照逐个核对过名称，改动时请一并核对，避免点开是别的票。
@@ -71,6 +83,13 @@ export default function App() {
   const [watchOpen, setWatchOpen] = useState(false);
   /** 「筛选」抽屉（周期 / 复权 / 均线 / K线样式 / 条数）是否展开 */
   const [filterOpen, setFilterOpen] = useState(false);
+  /** 「叠加」抽屉是否展开 */
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  /** 日 K 叠加的指数 key（null = 不叠加），与分时叠加各自独立 */
+  const [klineOverlayKey, setKlineOverlayKey] = useState(null);
+  const [intradayOverlayKey, setIntradayOverlayKey] = useState(null);
+  /** 叠加指数的取数结果缓存：{ [code]: { candles, days } } */
+  const [overlayData, setOverlayData] = useState({});
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -185,6 +204,51 @@ export default function App() {
     };
   }, [intradaySecid]);
 
+  /**
+   * 叠加指数取数：日 K 与分时分别按需加载，结果按 code 缓存在 overlayData 里。
+   *
+   * 只在「该指数被选中且尚未缓存」时请求，避免每次切股票都重拉 4 个指数。
+   * 日 K 只在 klineOverlayKey 生效时拉，分时只在 intradayOverlayKey 生效时拉——
+   * 两个开关互不牵连，用户可以只叠加其中一个。
+   */
+  const selectedOverlayCodes = useMemo(() => {
+    const codes = new Set();
+    if (klineOverlayKey) codes.add(OVERLAY_OPTIONS.find((o) => o.key === klineOverlayKey)?.code);
+    if (intradayOverlayKey) codes.add(OVERLAY_OPTIONS.find((o) => o.key === intradayOverlayKey)?.code);
+    return [...codes].filter(Boolean);
+  }, [klineOverlayKey, intradayOverlayKey]);
+
+  useEffect(() => {
+    if (!selectedOverlayCodes.length) return undefined;
+    let cancelled = false;
+    (async () => {
+      for (const code of selectedOverlayCodes) {
+        const cached = overlayData[code];
+        const needDaily = klineOverlayKey && OVERLAY_OPTIONS.find((o) => o.key === klineOverlayKey)?.code === code && !cached?.candles;
+        const needIntraday = intradayOverlayKey && OVERLAY_OPTIONS.find((o) => o.key === intradayOverlayKey)?.code === code && !cached?.days;
+        if (!needDaily && !needIntraday) continue;
+        try {
+          const [daily, intra] = await Promise.all([
+            needDaily ? getKline(code, { period: 'day', count: 320 }) : null,
+            needIntraday ? getIntradayTrend(code) : null,
+          ]);
+          if (cancelled) return;
+          setOverlayData((prev) => ({
+            ...prev,
+            [code]: {
+              ...prev[code],
+              ...(daily ? { candles: daily.candles, name: daily.name } : {}),
+              ...(intra ? { days: intra.days, name: intra.name } : {}),
+            },
+          }));
+        } catch {
+          // 叠加失败不影响主图：静默跳过，用户可重新选择触发重试
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedOverlayCodes, klineOverlayKey, intradayOverlayKey, overlayData]);
+
   const onSubmit = (e) => {
     e.preventDefault();
     load(input);
@@ -254,6 +318,39 @@ export default function App() {
     return Number.isFinite(pace) ? pace : null;
   }, [period, intraday]);
 
+  /** 日 K 叠加序列（归一化到个股价格基准） */
+  const klineOverlay = useMemo(() => {
+    if (!klineOverlayKey || !data?.candles?.length) return null;
+    const opt = OVERLAY_OPTIONS.find((o) => o.key === klineOverlayKey);
+    const cached = opt && overlayData[opt.code];
+    if (!opt || !cached?.candles?.length) return null;
+    return {
+      name: opt.label,
+      color: opt.color,
+      // OHLC 版：归一化开高低收，画出完整 K 线柱（与主 K 线同位置重叠）
+      values: normalizeDailyOHLC(data.candles, cached.candles),
+    };
+  }, [klineOverlayKey, overlayData, data]);
+
+  /** 分时叠加序列（归一化到个股分时价格基准） */
+  const intradayOverlay = useMemo(() => {
+    if (!intradayOverlayKey || !intraday?.points?.length) return null;
+    const opt = OVERLAY_OPTIONS.find((o) => o.key === intradayOverlayKey);
+    const cached = opt && overlayData[opt.code];
+    if (!opt || !cached?.days?.length) return null;
+    // 分时取 cached.days 的最后一天（即当日）
+    const todayPoints = cached.days[cached.days.length - 1]?.points || [];
+    if (!todayPoints.length) return null;
+    return {
+      name: opt.label,
+      color: opt.color,
+      values: normalizeIntradayOverlay(intraday.points, todayPoints),
+    };
+  }, [intradayOverlayKey, overlayData, intraday]);
+
+  /** 已启用的叠加数（日 K + 分时），用于按钮徽标 */
+  const overlayCount = (klineOverlayKey ? 1 : 0) + (intradayOverlayKey ? 1 : 0);
+
   const quote = data?.quote;
   const chartTitle = data ? `${data.name}　${displayCode(data.secid)}` : 'K 线图';
   /**
@@ -310,6 +407,17 @@ export default function App() {
           >
             <span aria-hidden="true">☰</span> 快捷
             <em className="btn-badge">{WATCHLIST.length}</em>
+          </button>
+
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setOverlayOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={overlayOpen}
+          >
+            <span aria-hidden="true">⇄</span> 叠加
+            {overlayCount > 0 && <em className="btn-badge accent">{overlayCount}</em>}
           </button>
 
           <button
@@ -447,6 +555,46 @@ export default function App() {
         </button>
       </Drawer>
 
+      {/* 叠加抽屉：日 K 与分时各自独立选择，都可以设为「不叠加」 */}
+      <Drawer open={overlayOpen} onClose={() => setOverlayOpen(false)} title="叠加品种">
+        {[
+          { title: '日 K 叠加', value: klineOverlayKey, set: setKlineOverlayKey },
+          { title: '分时图叠加', value: intradayOverlayKey, set: setIntradayOverlayKey },
+        ].map((group) => (
+          <div className="filter-group" key={group.title}>
+            <span className="filter-label">{group.title}</span>
+            <div className="overlay-list">
+              <button
+                type="button"
+                className={group.value == null ? 'overlay-item active' : 'overlay-item'}
+                onClick={() => group.set(null)}
+              >
+                <span className="overlay-name">不叠加</span>
+              </button>
+              {OVERLAY_OPTIONS.map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  className={group.value === o.key ? 'overlay-item active' : 'overlay-item'}
+                  onClick={() => group.set(group.value === o.key ? null : o.key)}
+                >
+                  <span className="overlay-swatch" style={{ background: o.color }} />
+                  <span className="overlay-name">{o.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        <p className="filter-note overlay-note">
+          叠加线已按「起点对齐、按涨跌幅映射」归一化，与主图共用价格轴，因此只看相对强弱、不看绝对点位。
+        </p>
+
+        <button type="button" className="btn-primary filter-done" onClick={() => setOverlayOpen(false)}>
+          完成
+        </button>
+      </Drawer>
+
       {error && <div className="alert">{error}</div>}
 
       {quote && (
@@ -487,6 +635,7 @@ export default function App() {
               periodLabel={subtitle}
               hollow={candleStyle === 'hollow'}
               virtualVolume={virtualVolume}
+              overlay={klineOverlay}
             />
           ) : (
             !loading && !error && <div className="empty">输入代码后点击「查询」</div>
@@ -503,6 +652,7 @@ export default function App() {
               high={intraday.high}
               low={intraday.low}
               changePct={intraday.changePct}
+              overlay={intradayOverlay}
               title={`${intraday.name} 分时`}
               subtitle={[
                 intraday.date ? `${intraday.date} 当日走势` : '',

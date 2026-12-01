@@ -56,10 +56,14 @@ const AXIS_TICKS = ['09:30', '10:00', '10:30', '11:00', '11:30', '13:00', '13:30
  * @param {number|null} props.high 当日最高价（由 api/trends.js 从分时点算出）
  * @param {number|null} props.low 当日最低价
  * @param {number|null} props.changePct 当前涨跌幅（%）
+ * @param {{name:string, values:Array<number|null>, color:string}|null} [props.overlay=null]
+ *   叠加品种分时线（已由 tools/overlay.js 归一化到本标的的价格基准）
  * @param {string} props.title 图表标题
  * @param {string} [props.subtitle] 副标题
  */
-export default function IntradayChart({ points, prevClose, high, low, changePct, title, subtitle }) {
+export default function IntradayChart({
+  points, prevClose, high, low, changePct, title, subtitle, overlay = null,
+}) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
 
@@ -283,6 +287,20 @@ export default function IntradayChart({ points, prevClose, high, low, changePct,
           itemStyle: { color: '#c07ff0' },
           z: 2,
         },
+        ...(overlay && Array.isArray(overlay.values) && overlay.values.some((v) => v != null)
+          ? [{
+            name: overlay.name,
+            type: 'line',
+            xAxisIndex: 0,
+            yAxisIndex: 0,
+            data: overlay.values,
+            showSymbol: false,
+            connectNulls: true,
+            lineStyle: { width: 1.6, color: overlay.color, opacity: 0.95 },
+            itemStyle: { color: overlay.color },
+            z: 4,
+          }]
+          : []),
         {
           name: '成交量',
           type: 'bar',
@@ -301,7 +319,7 @@ export default function IntradayChart({ points, prevClose, high, low, changePct,
         },
       ],
     }, true);
-  }, [points, prevClose, high, low, changePct, title, subtitle]);
+  }, [points, prevClose, high, low, changePct, title, subtitle, overlay]);
 
   return <div ref={containerRef} className="intraday-canvas" role="img" aria-label={`${title} 分时图`} />;
 }

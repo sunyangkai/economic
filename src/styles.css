@@ -283,6 +283,52 @@ body {
   margin-top: 8px;
 }
 
+/* ── 叠加抽屉里的品种列表 ─────────────────────────────── */
+.overlay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overlay-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--c-text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+
+.overlay-item:hover { background: var(--c-elevated); }
+
+.overlay-item.active {
+  color: var(--c-accent);
+  background: rgba(76, 141, 255, .12);
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+/* 品种色块：与图表里叠加线的颜色一一对应 */
+.overlay-swatch {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+
+.overlay-name { flex: 1 1 auto; }
+
+.overlay-note {
+  padding: 10px 8px 4px;
+  line-height: 1.6;
+}
+
 /* ── 抽屉 ───────────────────────────────────────────── */
 .drawer-root {
   position: fixed;
