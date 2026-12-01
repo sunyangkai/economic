@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import KlineChart from '../components/KlineChart.jsx';
+import Drawer from '../components/Drawer.jsx';
+import IntradayChart from '../components/IntradayChart.jsx';
 import { getKline, PERIODS, ADJUSTS, supportsAdjust, displayCode, getPeriod } from '../../api/kline.js';
+import { getIntradayTrend } from '../../api/trends.js';
 import { fmtPrice, fmtPct, fmtVolume, fmtAmount, trendColor, normalizeInput } from '../utils/format.js';
 
 const MA_OPTIONS = [5, 10, 20, 30, 60];
-const PRESETS = [
-  { code: '600887', label: '伊利股份' },
+/**
+ * 自选股清单（固定写入，收在「快捷」抽屉里）。
+ * 代码已用腾讯快照逐个核对过名称，改动时请一并核对，避免点开是别的票。
+ */
+const WATCHLIST = [
+  { code: '603259', label: '药明康德' },
+  { code: '600031', label: '三一重工' },
+  { code: '002415', label: '海康威视' },
+  { code: '601318', label: '中国平安' },
   { code: '300760', label: '迈瑞医疗' },
-  { code: '600519', label: '贵州茅台' },
-  { code: '000001', label: '平安银行' },
-  { code: 'sh000001', label: '上证指数' },
+  { code: '601888', label: '中国中免' },
+  { code: '600809', label: '山西汾酒' },
+  { code: '002594', label: '比亚迪' },
+  { code: '002352', label: '顺丰控股' },
 ];
 const COUNT_OPTIONS = [120, 250, 320, 500, 800];
 /** 默认只勾选 20 日线；其余周期按需在均线按钮上叠加 */
@@ -21,6 +32,28 @@ const CANDLE_STYLES = [
 ];
 const STYLE_STORAGE_KEY = 'kline-web:candle-style';
 const STORAGE_KEY = 'kline-web:last-input';
+
+/**
+ * 是否处于 A 股交易时段（含集合竞价前 15 分钟）。
+ * 只按「工作日 + 09:15—15:05」粗判，不处理法定节假日——节假日请求只会拿到上一交易日数据，无害。
+ */
+function isTradingSession(now = new Date()) {
+  const day = now.getDay();
+  if (day === 0 || day === 6) return false;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 5;
+}
+/**
+ * 分时图自动刷新间隔（1.5 秒）。
+ *
+ * 定这个值的依据是 2026-12-01 的实测：
+ *  · 数据新鲜度：以 300ms 间隔高频采样 15 秒，末行数值平均 **1353ms** 才变一次
+ *    （变化间隔在 400ms—2.9s 之间波动）——1.5 秒正好贴合数据自身的更新节奏，
+ *    既不漏掉绝大多数跳动，也不会反复取到同一个值；
+ *  · 服务端承载：间隔 50ms、并发 50、峰值 136 req/s 均 0 失败、无 429，
+ *    1.5 秒一次（≈0.7 req/s）远在能力范围内。
+ */
+const INTRADAY_REFRESH_MS = 1500;
 /** 分钟线接口实测单次最多返回约 320 条 */
 const MINUTE_MAX_COUNT = 320;
 
@@ -33,11 +66,20 @@ export default function App() {
     () => localStorage.getItem(STYLE_STORAGE_KEY) || 'hollow',
   );
   const [count, setCount] = useState(320);
+  /** 「快捷」抽屉（自选股）是否展开 */
+  const [watchOpen, setWatchOpen] = useState(false);
+  /** 「筛选」抽屉（周期 / 复权 / 均线 / K线样式 / 条数）是否展开 */
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
+  /** 右侧分时图数据（个股 / 指数的当日逐分钟走势） */
+  const [intraday, setIntraday] = useState(null);
+  const [intradayError, setIntradayError] = useState('');
+  /** 分时图最近一次刷新时刻，作为「自动刷新」的可见反馈 */
+  const [intradayUpdated, setIntradayUpdated] = useState('');
   /** 递增序号：连续切换参数时丢弃过期响应，避免旧请求覆盖新结果 */
   const requestSeq = useRef(0);
 
@@ -69,6 +111,24 @@ export default function App() {
       setData(payload);
       setLastUpdated(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
       localStorage.setItem(STORAGE_KEY, rawCode);
+
+      /**
+       * 右侧分时图：用 K 线返回的 secid 取当日分时。
+       * 分时失败**不影响 K 线**（两个接口独立），因此单独 catch、只把错误显示在分时图面板里。
+       */
+      setIntradayError('');
+      try {
+        const trend = await getIntradayTrend(payload.secid);
+        if (seq === requestSeq.current) {
+          setIntraday(trend);
+          setIntradayUpdated(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+        }
+      } catch (e) {
+        if (seq === requestSeq.current) {
+          setIntraday(null);
+          setIntradayError(e.message || '分时数据加载失败');
+        }
+      }
     } catch (err) {
       if (seq !== requestSeq.current) return;
       setError(err.message || '数据加载失败');
@@ -85,6 +145,45 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, effectiveAdjust, effectiveCount]);
 
+  /**
+   * 分时图自动刷新（3 秒）。
+   *
+   * 设计要点：
+   *  1. **只刷分时，不刷 K 线**：K 线是日 / 周 / 月级数据，3 秒重拉没有意义，
+   *     而且会重置用户的缩放与拖动位置；
+   *  2. **只在交易时段跑**：非交易时段停表，避免无意义请求；
+   *  3. 用 payload.secid 作为标的标识，切标的时 effect 自动重启循环；
+   *  4. 失败静默：偶发一次失败不该清空图表，保留上一帧，下一轮再试。
+   */
+  const intradaySecid = data?.secid || null;
+  useEffect(() => {
+    if (!intradaySecid || !isTradingSession()) return undefined;
+
+    let cancelled = false;
+    let timer = null;
+
+    const tick = async () => {
+      try {
+        const trend = await getIntradayTrend(intradaySecid);
+        if (!cancelled) {
+          setIntraday(trend);
+          setIntradayError('');
+          setIntradayUpdated(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+        }
+      } catch {
+        // 静默：保留上一帧，下一轮重试
+      } finally {
+        if (!cancelled) timer = setTimeout(tick, INTRADAY_REFRESH_MS);
+      }
+    };
+
+    timer = setTimeout(tick, INTRADAY_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [intradaySecid]);
+
   const onSubmit = (e) => {
     e.preventDefault();
     load(input);
@@ -93,6 +192,7 @@ export default function App() {
   const pickPreset = (code) => {
     setInput(code);
     load(code);
+    setWatchOpen(false);   // 选中即收起抽屉，回到图表
   };
 
   const pickCandleStyle = (key) => {
@@ -105,6 +205,28 @@ export default function App() {
       ? prev.filter((x) => x !== n)
       : [...prev, n].sort((a, b) => a - b)));
   };
+
+  /**
+   * 徽标计数 = 当前视图与「本次进入页面时的初始设置」不同的条件数
+   * （周期 / 复权 / 均线 / K线样式 / 条数）。
+   * 条件都收进抽屉后主界面看不到当前设置，这个数字用来提示「视图已被改动过」。
+   *
+   * ⚠ 基准不能照抄代码里的字面默认值：K 线样式会记进 localStorage，
+   *   用户上次选了「实心」，本次开局本来就是实心，此时不应算作「已改动」，
+   *   否则一进页面就显示徽标 1（2026-12-01 实测踩坑）。
+   */
+  const initialFilter = useRef({ period: 'day', adjust: 'qfq', ma: DEFAULT_MA, style: candleStyle, count: 320 });
+  const activeFilterCount = useMemo(() => {
+    const init = initialFilter.current;
+    let n = 0;
+    if (period !== init.period) n += 1;
+    if (adjust !== init.adjust && adjustEnabled) n += 1;
+    const sameMa = maPeriods.length === init.ma.length && maPeriods.every((x) => init.ma.includes(x));
+    if (!sameMa) n += 1;
+    if (candleStyle !== init.style) n += 1;
+    if (count !== init.count) n += 1;
+    return n;
+  }, [period, adjust, adjustEnabled, maPeriods, candleStyle, count]);
 
   const quote = data?.quote;
   const chartTitle = data ? `${data.name}　${displayCode(data.secid)}` : 'K 线图';
@@ -134,7 +256,8 @@ export default function App() {
         </span>
       </header>
 
-      <form className="toolbar" onSubmit={onSubmit}>
+      {/* 一行：代码查询 + 两个抽屉入口（自选股 / 筛选），其余条件都收进抽屉 */}
+      <form className="toolbar toolbar-inline" onSubmit={onSubmit}>
         <div className="field field-code">
           <label htmlFor="code">股票代码</label>
           <input
@@ -151,8 +274,62 @@ export default function App() {
           {loading ? '加载中…' : '查询'}
         </button>
 
-        <div className="field">
-          <span className="label">周期</span>
+        <div className="toolbar-drawers">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setWatchOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={watchOpen}
+          >
+            <span aria-hidden="true">☰</span> 快捷
+            <em className="btn-badge">{WATCHLIST.length}</em>
+          </button>
+
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setFilterOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={filterOpen}
+          >
+            <span aria-hidden="true">⚙</span> 筛选
+            {/* 徽标 = 与默认值不同的条件数，一眼看出当前视图被改过 */}
+            {activeFilterCount > 0 && <em className="btn-badge accent">{activeFilterCount}</em>}
+          </button>
+        </div>
+      </form>
+
+      {periodDef.kind === 'minute' && (
+        <div className="presets">
+          <span className="presets-hint">分钟线单次最多返回 {MINUTE_MAX_COUNT} 根</span>
+        </div>
+      )}
+
+      <Drawer open={watchOpen} onClose={() => setWatchOpen(false)} title="自选股">
+        <ul className="watchlist">
+          {WATCHLIST.map((item) => {
+            const active = normalizeInput(input) === item.code;
+            return (
+              <li key={item.code}>
+                <button
+                  type="button"
+                  className={active ? 'watch-item active' : 'watch-item'}
+                  onClick={() => pickPreset(item.code)}
+                >
+                  <span className="watch-name">{item.label}</span>
+                  <span className="watch-code">{item.code}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Drawer>
+
+      {/* 筛选抽屉：周期 / 复权 / 均线 / K线样式 / 条数，改动即时生效（无需「应用」按钮） */}
+      <Drawer open={filterOpen} onClose={() => setFilterOpen(false)} title="筛选">
+        <div className="filter-group">
+          <span className="filter-label">周期</span>
           <div className="segmented">
             {PERIODS.map((p) => (
               <button
@@ -167,8 +344,8 @@ export default function App() {
           </div>
         </div>
 
-        <div className="field">
-          <span className="label">复权</span>
+        <div className="filter-group">
+          <span className="filter-label">复权</span>
           <div className="segmented">
             {ADJUSTS.map((a) => (
               <button
@@ -183,10 +360,13 @@ export default function App() {
               </button>
             ))}
           </div>
+          {!adjustEnabled && (
+            <p className="filter-note">分钟线接口仅提供不复权数据</p>
+          )}
         </div>
 
-        <div className="field">
-          <span className="label">均线</span>
+        <div className="filter-group">
+          <span className="filter-label">均线</span>
           <div className="segmented">
             {MA_OPTIONS.map((n) => (
               <button
@@ -201,48 +381,45 @@ export default function App() {
           </div>
         </div>
 
-        <div className="field">
-          <span className="label">K线</span>
+        <div className="filter-group">
+          <span className="filter-label">K线样式</span>
           <div className="segmented">
-            {CANDLE_STYLES.map((s) => (
+            {CANDLE_STYLES.map((st) => (
               <button
-                key={s.key}
+                key={st.key}
                 type="button"
-                className={s.key === candleStyle ? 'seg active' : 'seg'}
-                onClick={() => pickCandleStyle(s.key)}
+                className={st.key === candleStyle ? 'seg active' : 'seg'}
+                onClick={() => pickCandleStyle(st.key)}
               >
-                {s.label}
+                {st.label}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="field">
-          <label htmlFor="count">条数</label>
-          <select id="count" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+        <div className="filter-group">
+          <span className="filter-label">条数</span>
+          <div className="segmented">
             {COUNT_OPTIONS.map((n) => (
-              <option key={n} value={n}>{n}</option>
+              <button
+                key={n}
+                type="button"
+                className={n === count ? 'seg active' : 'seg'}
+                onClick={() => setCount(n)}
+              >
+                {n}
+              </button>
             ))}
-          </select>
+          </div>
+          <p className="filter-note">
+            分钟线单次最多返回 {MINUTE_MAX_COUNT} 根
+          </p>
         </div>
-      </form>
 
-      <div className="presets">
-        <span className="presets-label">快捷：</span>
-        {PRESETS.map((p) => (
-          <button
-            key={p.code}
-            type="button"
-            className={normalizeInput(input) === p.code ? 'chip active' : 'chip'}
-            onClick={() => pickPreset(p.code)}
-          >
-            {p.label} <em>{p.code}</em>
-          </button>
-        ))}
-        {periodDef.kind === 'minute' && (
-          <span className="presets-hint">分钟线单次最多返回 {MINUTE_MAX_COUNT} 根</span>
-        )}
-      </div>
+        <button type="button" className="btn-primary filter-done" onClick={() => setFilterOpen(false)}>
+          完成
+        </button>
+      </Drawer>
 
       {error && <div className="alert">{error}</div>}
 
@@ -272,19 +449,43 @@ export default function App() {
         </div>
       )}
 
-      <div className="chart-card">
-        {loading && <div className="loading-mask">加载中…</div>}
-        {data && data.candles.length > 0 ? (
-          <KlineChart
-            candles={data.candles}
-            title={chartTitle}
-            maPeriods={maPeriods}
-            periodLabel={subtitle}
-            hollow={candleStyle === 'hollow'}
-          />
-        ) : (
-          !loading && !error && <div className="empty">输入代码后点击「查询」</div>
-        )}
+      {/* 左 K 线 / 右 分时：K 线不再占满整宽，波动细节更清楚；右侧同时看当日强弱与量能分布 */}
+      <div className="chart-split">
+        <div className="chart-card chart-main">
+          {loading && <div className="loading-mask">加载中…</div>}
+          {data && data.candles.length > 0 ? (
+            <KlineChart
+              candles={data.candles}
+              title={chartTitle}
+              maPeriods={maPeriods}
+              periodLabel={subtitle}
+              hollow={candleStyle === 'hollow'}
+            />
+          ) : (
+            !loading && !error && <div className="empty">输入代码后点击「查询」</div>
+          )}
+        </div>
+
+        <div className="chart-card chart-side">
+          {intradayError ? (
+            <div className="side-error">{intradayError}</div>
+          ) : intraday && intraday.points.length > 0 ? (
+            <IntradayChart
+              points={intraday.points}
+              prevClose={intraday.prevClose}
+              high={intraday.high}
+              low={intraday.low}
+              changePct={intraday.changePct}
+              title={`${intraday.name} 分时`}
+              subtitle={[
+                intraday.date ? `${intraday.date} 当日走势` : '',
+                isTradingSession() ? `1.5 秒自动刷新${intradayUpdated ? `　更新于 ${intradayUpdated}` : ''}` : '非交易时段（不自动刷新）',
+              ].filter(Boolean).join('　·　')}
+            />
+          ) : (
+            <div className="side-empty">{loading ? '分时加载中…' : '暂无分时数据'}</div>
+          )}
+        </div>
       </div>
 
       <footer className="app-footer">

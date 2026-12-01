@@ -39,6 +39,8 @@ export const INDEX_OPTIONS = [
   { key: 'hs300', label: '沪深300', code: 'sh000300', aggregate: false },
   { key: 'zz1000', label: '中证1000', code: 'sh000852', aggregate: false },
   { key: 'kc50', label: '科创50', code: 'sh000688', aggregate: false },
+  // 科创综指覆盖科创板全部上市公司，比科创50（仅 50 只）宽得多，用于观察板块整体量能
+  { key: 'kczz', label: '科创综指', code: 'sh000680', aggregate: false },
   { key: 'bj50', label: '北证50', code: 'bj899050', aggregate: false },
   {
     key: 'all',
@@ -58,7 +60,7 @@ export const getIndexOption = (key) => INDEX_OPTIONS.find((o) => o.key === key) 
 
 /** 面板用的默认指数清单：9 个单指数 + 末尾「沪深两市」合计行 */
 export const PANEL_INDEX_KEYS = [
-  'sh', 'sz', 'szzz', 'hs300', 'sz50', 'cyb', 'kc50', 'zz1000', 'bj50', 'all',
+  'sh', 'sz', 'szzz', 'hs300', 'sz50', 'cyb', 'kc50', 'kczz', 'zz1000', 'bj50', 'all',
 ];
 
 /** '20261201' → '2026-12-01' */
@@ -165,6 +167,72 @@ const quoteName = (node) => {
   const qt = node?.qt && Object.values(node.qt)[0];
   return Array.isArray(qt) ? qt[1] : null;
 };
+
+/**
+ * 从快照里取昨收（qt[4]）与最新价（qt[3]），供分时图的基准线与涨跌着色使用。
+ * @returns {{ prevClose: number|null, price: number|null }}
+ */
+const quoteBase = (node) => {
+  const qt = node?.qt && Object.values(node.qt)[0];
+  if (!Array.isArray(qt)) return { prevClose: null, price: null };
+  const num = (v) => (Number.isFinite(Number(v)) && v !== '' ? Number(v) : null);
+  return { prevClose: num(qt[4]), price: num(qt[3]) };
+};
+
+/**
+ * 拉取**任意证券**（个股 / 指数）的当日分时 —— K 线页右侧的分时图用。
+ *
+ * 与 getIndexTrends 的差别：那个面向「大盘指数面板」，这个面向单只标的，
+ * 只需当日逐分钟走势，并额外回传昨收（分时图的价格基准线要用）。
+ *
+ * @param {string} code 腾讯行情代码，如 'sh600887' / 'sh000001'
+ * @returns {Promise<{code:string, name:string, date:string,
+ *   points:Array<{time:string, price:number, volume:number, amount:number}>,
+ *   prevClose:number|null, price:number|null}>}
+ */
+export async function getIntradayTrend(code) {
+  const node = await fetchDayNode(code);
+  const days = toDays(node, 5);
+  const today = days[days.length - 1] || { date: null, points: [] };
+  const base = quoteBase(node);
+  const points = today.points;
+
+  /**
+   * 盘中统计（最高 / 最低 / 当前涨跌幅）一律**从分时点自身算**，不取快照的 qt[33] / qt[34]。
+   * 原因：快照是「此刻」的全天极值，而分时序列可能略滞后或被截断，
+   * 两者混用会出现「图上没到过这个高点、却标着它是最高」的矛盾。
+   */
+  let high = null;
+  let low = null;
+  let highTime = null;
+  let lowTime = null;
+  for (const p of points) {
+    if (!Number.isFinite(p.price)) continue;
+    if (high == null || p.price > high) { high = p.price; highTime = p.time; }
+    if (low == null || p.price < low) { low = p.price; lowTime = p.time; }
+  }
+  const price = points.length ? points[points.length - 1].price : base.price;
+  const changePct = base.prevClose && price != null
+    ? ((price - base.prevClose) / base.prevClose) * 100
+    : null;
+
+  return {
+    code,
+    name: quoteName(node) || code,
+    date: today.date,
+    points,
+    prevClose: base.prevClose,
+    price,
+    /** 当日最高价与其出现时点 */
+    high,
+    highTime,
+    /** 当日最低价与其出现时点 */
+    low,
+    lowTime,
+    /** 当前相对昨收的涨跌幅（%） */
+    changePct,
+  };
+}
 
 /**
  * 拉取某个大盘指数的多日分时（含成交量 / 成交额）
@@ -300,6 +368,7 @@ export async function getIndexTrendsBatch(keys, options = {}) {
 export default {
   getIndexTrends,
   getIndexTrendsBatch,
+  getIntradayTrend,
   INDEX_OPTIONS,
   PANEL_INDEX_KEYS,
   getIndexOption,

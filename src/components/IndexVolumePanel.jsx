@@ -49,24 +49,30 @@ function Bar({ ratio, diffPct }) {
  * @param {boolean} props.loading 首次加载 / 刷新中
  */
 /** 置顶的指数顺序（按用户指定的优先级）：其余指数保持原顺序排在后面 */
-const PINNED_KEYS = ['all', 'sz50', 'hs300', 'kc50', 'cyb'];
+const PINNED_KEYS = ['all', 'sz50', 'hs300', 'kc50', 'kczz', 'cyb'];
 
 /**
  * 排序规则：
- *  1. PINNED_KEYS 里的指数按指定顺序置顶（沪深两市 → 上证50 → 沪深300 → 科创50 → 创业板），
- *     这个顺序**不随指标切换或量级变化**，作为固定观察位；
- *  2. 其余指数保持 fetch 时的原始顺序（即 api/trends.js 的 PANEL_INDEX_KEYS 顺序）跟在后面；
- *  3. 失败行（无数据）一律沉底。
+ *  1. 当前指标下**没有数据**的行沉底（如北证50 不返回成交额，在成交额视图里整行是 —，
+ *     排在中间只会占位而无信息量）；
+ *  2. PINNED_KEYS 里的指数按指定顺序置顶（沪深两市 → 上证50 → 沪深300 → 科创50 → 科创综指 → 创业板），
+ *     这个顺序**不随量级变化**，作为固定观察位；
+ *  3. 其余指数保持 fetch 时的原始顺序（即 api/trends.js 的 PANEL_INDEX_KEYS 顺序）跟在后面。
+ *
+ * @param {Array} list 面板行
+ * @param {'volume'|'amount'} metric 当前指标，决定「是否有数据」的判定口径
  */
-function orderRows(list) {
+function orderRows(list, metric) {
+  const primary = metric === 'volume' ? 'volume' : 'amount';
+  const hasMetric = (row) => Boolean(row.summary) && (row[primary]?.todayCum ?? 0) > 0;
   const pinnedIndex = (key) => {
     const i = PINNED_KEYS.indexOf(key);
     return i === -1 ? PINNED_KEYS.length : i;
   };
   return [...list].sort((a, b) => {
-    const aFailed = !a.summary;
-    const bFailed = !b.summary;
-    if (aFailed !== bFailed) return aFailed ? 1 : -1;   // 失败行沉底
+    const aEmpty = !hasMetric(a);
+    const bEmpty = !hasMetric(b);
+    if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;      // 当前指标无数据的行沉底
     const ap = pinnedIndex(a.key);
     const bp = pinnedIndex(b.key);
     if (ap !== bp) return ap - bp;                      // 置顶组按指定顺序
@@ -81,7 +87,7 @@ export default function IndexVolumePanel({ panel, metric, indexKey, onSelect, lo
   const barKey = isVolume ? 'volumeBar' : 'amountBar';
 
   // 行序固定（置顶 + 原始顺序），不随指标切换或量级重排——表格是固定的观察位，不是排行榜
-  const rows = useMemo(() => orderRows(panel?.rows || []), [panel]);
+  const rows = useMemo(() => orderRows(panel?.rows || [], metric), [panel, metric]);
 
   /**
    * 序号列 = 按「当前指标的同期量/额」降序的真实名次（与行位置无关）。
@@ -146,6 +152,10 @@ export default function IndexVolumePanel({ panel, metric, indexKey, onSelect, lo
                     {row.label}
                     {row.aggregate && <em className="panel-tag">合计</em>}
                     {row.partial && <em className="panel-tag warn">分项缺失</em>}
+                    {/* 有分时数据、但当前指标缺失（如北证50 无成交额）：说明为何整行是 — */}
+                    {!stat && row.summary && (
+                      <em className="panel-tag warn">{isVolume ? '无成交量' : '无成交额'}</em>
+                    )}
                   </td>
                   {/* 涨跌幅：今日最新分时价 vs 前一日收盘价；合计行（两市合成）无单一价格，显示 — */}
                   <td className="col-pct" style={{ color: trendColor(changePct) }}>

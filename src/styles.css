@@ -157,29 +157,253 @@ body {
   margin: 12px 0;
 }
 
-.presets-label { font-size: 12px; color: var(--c-text-3); }
-
-.chip {
-  padding: 5px 10px;
-  font-size: 12px;
-  color: var(--c-text-2);
+/* 「快捷」按钮：低强调的次级按钮，与工具栏的主按钮区分 */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--c-text);
   background: var(--c-elevated);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
+  border: 1px solid var(--c-border-2);
+  border-radius: 6px;
   cursor: pointer;
-  transition: all .12s;
+  transition: border-color .12s, color .12s, background .12s;
 }
 
-.chip:hover { border-color: var(--c-accent); color: var(--c-accent); }
-.chip.active { color: #fff; background: var(--c-accent); border-color: var(--c-accent); }
-.chip em {
-  margin-left: 4px;
+.btn-ghost:hover {
+  color: var(--c-accent);
+  border-color: var(--c-accent);
+  background: rgba(76, 141, 255, .08);
+}
+
+.btn-badge {
+  padding: 0 6px;
+  font-size: 11px;
   font-style: normal;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  opacity: .75;
+  color: var(--c-text-2);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
 }
 
 .presets-hint { font-size: 12px; color: var(--c-text-3); }
+
+/* 单行工具栏：代码输入 + 查询 + 两个抽屉入口，右侧按钮组靠右收口 */
+/**
+ * 单行工具栏：代码输入 + 查询 + 两个抽屉入口。
+ * .field 本身是纵向（label 在 input 之上），直接 flex-end 对齐会因 label 高度不同而错位；
+ * 这里给 label 固定行高、并让各子项统一底部对齐，整条才会落在同一基线。
+ */
+.toolbar-inline {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.toolbar-inline .field { gap: 4px; }
+
+.toolbar-inline .field .label,
+.toolbar-inline .field label {
+  line-height: 16px;
+  height: 16px;
+}
+
+.toolbar-inline .field-code {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 输入框与按钮等高，整条工具栏三点成一线（label 16px + 4px 间距 + 35px 控件 = 55px） */
+.toolbar-inline .field-code input {
+  height: 35px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* 按钮高度与输入框对齐（输入框 padding 7px + 1px 边框 + 14px 字号 ≈ 34px） */
+.toolbar-inline .btn-primary,
+.toolbar-inline .btn-ghost {
+  height: 35px;
+}
+
+.toolbar-drawers {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* 徽标：有改动时用 accent 色强调 */
+.btn-badge.accent {
+  color: #fff;
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+@media (max-width: 720px) {
+  .toolbar-inline { flex-wrap: wrap; }
+}
+
+/* 筛选抽屉里的分组 */
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.filter-group:last-of-type { border-bottom: none; }
+
+.filter-label {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.filter-group .segmented {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.filter-group .segmented .seg { border-right: 1px solid var(--c-border); }
+.filter-group .segmented .seg:last-child { border-right: none; }
+
+.filter-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--c-text-3);
+}
+
+.filter-done {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* ── 抽屉 ───────────────────────────────────────────── */
+.drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.drawer-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 12, .62);
+  animation: drawer-fade .16s ease-out;
+}
+
+.drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: 86vw;
+  background: var(--c-card);
+  border-left: 1px solid var(--c-border-2);
+  box-shadow: -14px 0 32px rgba(0, 0, 0, .45);
+  outline: none;
+  animation: drawer-slide .2s ease-out;
+}
+
+@keyframes drawer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawer-slide {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+/* 尊重「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .drawer-mask, .drawer-panel { animation: none; }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.drawer-close {
+  width: 26px;
+  height: 26px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--c-text-3);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .12s, background .12s;
+}
+
+.drawer-close:hover { color: var(--c-text); background: var(--c-elevated); }
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+/* 自选股列表 */
+.watchlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--c-text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+
+.watch-item:hover { background: var(--c-elevated); }
+.watch-item.active {
+  color: var(--c-accent);
+  background: rgba(76, 141, 255, .12);
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+.watch-name { font-weight: 500; }
+
+.watch-code {
+  font-size: 12px;
+  color: var(--c-text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 /* ── 提示 / 行情条 ──────────────────────────────────── */
 .alert {
@@ -232,6 +456,50 @@ body {
   height: 640px;
 }
 
+/* ── K 线 + 分时 左右分栏 ──────────────────────────── */
+.chart-split {
+  display: grid;
+  /* K 线占 2 份、分时占 1 份：K 线是主角，分时用来对照当日强弱 */
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.chart-split .chart-card {
+  min-width: 0;      /* 关键：允许 grid 子项收缩，否则 canvas 会撑破容器 */
+  height: 640px;
+}
+
+.chart-main, .chart-side {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-main .kline-canvas,
+.intraday-canvas {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+.side-empty, .side-error {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--c-text-3);
+}
+
+.side-error { color: #e8b465; }
+
+@media (max-width: 1100px) {
+  .chart-split { grid-template-columns: 1fr; }
+  .chart-split .chart-card { height: 460px; }
+}
+
 .loading-mask {
   position: absolute;
   inset: 0;
@@ -270,10 +538,22 @@ body {
 /* ── 顶部导航（两个页面共用） ────────────────────────── */
 .app-nav {
   display: flex;
+  align-items: center;
   gap: 4px;
   max-width: 1400px;
   margin: 0 auto;
   padding: 12px 20px 0;
+}
+
+/* 站名：与页面 tab 用一条竖线分隔，视觉上区分「品牌」与「导航」 */
+.app-nav-brand {
+  margin-right: 10px;
+  padding-right: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--c-text);
+  border-right: 1px solid var(--c-border-2);
 }
 
 .app-nav a {

@@ -43,7 +43,7 @@ export default (env = {}, argv = {}) => {
     plugins: [
       new HtmlWebpackPlugin({
         template: './public/index.html',
-        title: 'K 线行情',
+        title: '数据站台',
         // favicon 交给插件处理：它会负责把文件拷进 dist（手写 <link> 只会得到 404）
         favicon: './public/favicon.svg',
         minify: isProd && { collapseWhitespace: true, removeComments: true },

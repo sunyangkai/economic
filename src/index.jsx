@@ -33,6 +33,7 @@ function Nav({ route }) {
   ];
   return (
     <nav className="app-nav">
+      <span className="app-nav-brand">数据站台</span>
       {tabs.map((t) => (
         <a key={t.hash} href={t.hash} className={route.startsWith(t.hash) ? 'active' : ''}>
           {t.label}

@@ -56,7 +56,9 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
       ? routeIndex
       : localStorage.getItem(STORAGE_KEY) || 'sh'
   ));
-  const [metric, setMetric] = useState('volume');
+  // 默认看成交额：成交额不受股本/价格差异干扰，跨指数横比时比成交量更有可比性，
+  // 且用户通常更关心资金面（2026-12-01 按需求改为默认成交额）
+  const [metric, setMetric] = useState('amount');
 
   /** 面板原始数据：一次取全部指数，主图与表格共用，避免同一指数请求两遍 */
   const [items, setItems] = useState(null);

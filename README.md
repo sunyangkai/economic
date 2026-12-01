@@ -10,10 +10,12 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `src/pages/KlinePage.jsx` | K 线行情页主界面（周期 / 复权 / 均线（默认仅 20 日线）/ K 线空心·实心（默认空心，选择记入 localStorage）/ 预设标的；副图仅成交量） |
+| `src/pages/KlinePage.jsx` | K 线行情页主界面（一行「代码查询 + 快捷/筛选 两个抽屉」；左 K 线 / 右 分时图分栏；分时图 1.5 秒自动刷新） |
 | `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
 | `src/components/IndexVolumePanel.jsx` | 多指数分时量能面板（一行一个指数同刻横比：涨跌幅、同期量/额、同期差、强弱条、推算全天、占两市；点行切换主图） |
 | `src/components/KlineChart.jsx` | ECharts 图表组件（深色主题：轴 / 网格 / tooltip / 滑块按深底配色） |
+| `src/components/IntradayChart.jsx` | 个股 / 指数的当日分时图（价格线 + 均价线 + 昨收/最高/最低三条虚线 + 每分钟量柱），供 K 线页右侧使用 |
+| `src/components/Drawer.jsx` | 通用侧边抽屉（Esc / 遮罩关闭、锁背景滚动、打开后焦点入内），K 线页的「快捷」「筛选」都用它 |
 | `src/components/VolumeTrendChart.jsx` | 量能对比图（上格两日累计曲线 + 下格每分钟量柱，深色主题） |
 | `src/utils/` | `format.js` 数据格式化、`indicator.js` 技术指标（MA / MACD / RSI） |
 | `src/styles.css` | 页面深色主题色板（`color-scheme: dark`，变量集中在 `:root`） |
@@ -38,9 +40,9 @@ npm run preview   # 生产模式预览，端口 5181
 | --- | --- |
 | `/` 或 `#/kline` | K 线行情 |
 | `#/volume` | 大盘分时量能对比（取上次选择的指数） |
-| `#/volume/<key>` | 直达指定指数（面板中点击任一行同样会切到这里）：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `bj50` `all`（沪深两市合计） |
+| `#/volume/<key>` | 直达指定指数（面板中点击任一行同样会切到这里）：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `kczz` `bj50` `all`（沪深两市合计） |
 
-> 面板口径：顶部表格一次拉齐 10 个指数（`getIndexTrendsBatch`，4 路并发），同一时点横比；
+> 面板口径：顶部表格一次拉齐 11 个指数（`getIndexTrendsBatch`，4 路并发），同一时点横比；
 > 「同期差」= 今日此刻累计 ÷ 昨日同一分钟累计 − 1，「推算全天」= 按昨日「同刻占全天比例」外推，
 > 「占两市」分母为沪深两市合计，各指数成分互相重叠、占比之和不为 100%。
 >
