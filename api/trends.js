@@ -221,6 +221,11 @@ export async function getIntradayTrend(code) {
     name: quoteName(node) || code,
     date: today.date,
     points,
+    /**
+     * 多日序列（升序），供「虚拟成交量」按昨日同刻占全天比例外推。
+     * 与 points 同源，不额外发请求。
+     */
+    days,
     prevClose: base.prevClose,
     price,
     /** 当日最高价与其出现时点 */

@@ -5,7 +5,8 @@
  * 因此浏览器可直连，不需要 devServer 代理：
  *
  *  1. 日 / 周 / 月线（支持前复权 qfq、后复权 hfq、不复权）：
- *     GET https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=<code>,<period>,<start>,<end>,<count>,<fq>
+ *     GET https://ifzq.gtimg.cn/appstock/app/fqkline/get?param=<code>,<period>,<start>,<end>,<count>,<fq>
+ *         （web.ifzq.gtimg.cn 同路径亦可，但那台会走 WAF，见下方 KLINE_HOSTS 注释）
  *     返回 data.<code>.qfqday / hfqday / day（周线为 qfqweek / week，月线 qfqmonth / month）
  *     每行 = [日期, 开, 收, 高, 低, 成交量(手)]
  *     同一响应里还带 `qt` 快照（实时行情）与 `prec`（昨收），字段版式同下。
@@ -13,7 +14,7 @@
  *  2. 分钟线（m1 / m5 / m15 / m30 / m60，仅不复权）：
  *     GET https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=<code>,<period>,,<count>
  *     返回 data.<code>.m5 等，每行 = [时间(yyyyMMddHHmm), 开, 收, 高, 低, 成交量(手), {}, 金额?]
- *     ⚠ 注意与日线**路径不同**（web.ifzq vs ifzq）；日线端点不接受分钟周期（返回 code:1 bad params）。
+ *     ⚠ 注意与日线**路径不同**（fqkline vs kline/mkline）；日线端点不接受分钟周期（返回 code:1 bad params）。
  *
  *  3. 实时快照（GBK 文本，需 TextDecoder('gbk')）：
  *     GET https://qt.gtimg.cn/q=<code>
@@ -27,7 +28,17 @@
  *   显示"前复权"而数据其实是不复权（2026-09-14 实测）。
  */
 
-const KLINE_URL = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
+/**
+ * 日线 / 周线 / 月线端点。
+ *
+ * ⚠ 两个主机都提供同一接口，但 `web.` 子域会走腾讯 WAF：
+ *   2026-12-01 实测，短时间内频繁请求后该子域返回 **HTTP 501**，响应体是
+ *   `waf.tencent.com/501page.html` 的跳转页（不是 JSON），而 `ifzq.gtimg.cn`
+ *   同一时刻仍然 200。故这里把 `ifzq` 设为首选主机、`web.ifzq` 作为备用，
+ *   失败时自动互换重试——既能绕开偶发 WAF，也不依赖单一主机。
+ */
+const KLINE_HOSTS = ['https://ifzq.gtimg.cn', 'https://web.ifzq.gtimg.cn'];
+const KLINE_PATH = '/appstock/app/fqkline/get';
 const MINUTE_URL = 'https://ifzq.gtimg.cn/appstock/app/kline/mkline';
 const QUOTE_URL = 'https://qt.gtimg.cn/q=';
 
@@ -121,13 +132,40 @@ function parseQuoteLine(line) {
   };
 }
 
-/** 请求 K 线原始 JSON */
-async function fetchKlineJson(url) {
+/**
+ * 请求单个 URL 的 K 线原始 JSON
+ * @param {string} url
+ * @returns {Promise<object>} data 字段
+ */
+async function fetchKlineJsonOnce(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`K 线接口请求失败：HTTP ${res.status}`);
-  const json = await res.json();
+  // WAF 拦截时返回的是 HTML 跳转页而非 JSON，json() 会抛 SyntaxError，这里给出可读信息
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error('K 线接口返回了非 JSON（可能被网关拦截），稍后重试');
+  }
   if (json.code !== 0) throw new Error(`K 线接口返回错误：${json.msg || json.code}`);
   return json.data || {};
+}
+
+/**
+ * 请求 K 线原始 JSON（主备主机轮询）
+ * @param {string} query 形如 `param=sh600887,day,,,320,qfq`
+ */
+async function fetchKlineJson(query) {
+  let lastErr = null;
+  for (const host of KLINE_HOSTS) {
+    try {
+      return await fetchKlineJsonOnce(`${host}${KLINE_PATH}?${query}`);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('K 线接口请求失败');
 }
 
 /**
@@ -150,11 +188,15 @@ export async function getKline(seccode, options = {}) {
   const adjDef = ADJUSTS.find((a) => a.key === adjust) || ADJUSTS[0];
   const useAdjust = supportsAdjust(period) ? adjDef.prefix : '';
 
-  const url = periodDef.kind === 'minute'
-    ? `${MINUTE_URL}?param=${secid},${periodDef.api},,${count}`
-    : `${KLINE_URL}?param=${secid},${periodDef.api},,,${count},${useAdjust}`;
-
-  const data = await fetchKlineJson(url);
+  const data = periodDef.kind === 'minute'
+    ? await (async () => {
+      const res = await fetch(`${MINUTE_URL}?param=${secid},${periodDef.api},,${count}`);
+      if (!res.ok) throw new Error(`分钟线接口请求失败：HTTP ${res.status}`);
+      const json = await res.json();
+      if (json.code !== 0) throw new Error(`分钟线接口返回错误：${json.msg || json.code}`);
+      return json.data || {};
+    })()
+    : await fetchKlineJson(`param=${secid},${periodDef.api},,,${count},${useAdjust}`);
   const node = data[secid];
   if (!node) throw new Error(`未找到证券 ${secid} 的行情数据，请检查代码是否正确`);
 

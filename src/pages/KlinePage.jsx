@@ -4,6 +4,7 @@ import Drawer from '../components/Drawer.jsx';
 import IntradayChart from '../components/IntradayChart.jsx';
 import { getKline, PERIODS, ADJUSTS, supportsAdjust, displayCode, getPeriod } from '../../api/kline.js';
 import { getIntradayTrend } from '../../api/trends.js';
+import { compareIntradayVolumes } from '../../tools/volumeCompare.js';
 import { fmtPrice, fmtPct, fmtVolume, fmtAmount, trendColor, normalizeInput } from '../utils/format.js';
 
 const MA_OPTIONS = [5, 10, 20, 30, 60];
@@ -227,6 +228,31 @@ export default function App() {
     if (count !== init.count) n += 1;
     return n;
   }, [period, adjust, adjustEnabled, maPeriods, candleStyle, count]);
+
+  /**
+   * 虚拟成交量（K 线副图最后一根虚线柱）。
+   *
+   * 口径：按**昨日「同刻累计占全天」的真实比例**外推今日全天量，
+   * 而不是同花顺 / 通达信那种 `累计量 × 240 / 已走分钟数` 的时间线性外推。
+   * 后者假设全天成交均匀，但 A 股开盘半小时常占全天 10% 以上，早盘会明显高估；
+   * 用昨日的日内分布形状做基准能抵消这个偏差。两者月底接近，盘中差别很大。
+   *
+   * 仅在**日线**周期有意义（"今日全天"这个概念只对日线成立），
+   * 分钟 / 周 / 月线传 null。当日已收盘时预估值即真实全天量，虚线柱与实柱等高等同无意义，
+   * 故收盘后（已走满全部分钟）也返回 null。
+   */
+  const virtualVolume = useMemo(() => {
+    if (period !== 'day') return null;
+    if (!intraday?.days?.length) return null;
+    const { summary } = compareIntradayVolumes(intraday.days);
+    if (!summary) return null;
+    const pace = summary.volume.pace;
+    // 已走满全天（收盘后）→ 实柱已是最终值，不再画虚线柱
+    if (summary.todayMinutes != null && summary.prevMinutes != null && summary.todayMinutes >= summary.prevMinutes) {
+      return null;
+    }
+    return Number.isFinite(pace) ? pace : null;
+  }, [period, intraday]);
 
   const quote = data?.quote;
   const chartTitle = data ? `${data.name}　${displayCode(data.secid)}` : 'K 线图';
@@ -460,6 +486,7 @@ export default function App() {
               maPeriods={maPeriods}
               periodLabel={subtitle}
               hollow={candleStyle === 'hollow'}
+              virtualVolume={virtualVolume}
             />
           ) : (
             !loading && !error && <div className="empty">输入代码后点击「查询」</div>

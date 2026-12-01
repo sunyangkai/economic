@@ -72,8 +72,14 @@ const PAN_MAX_RATIO = 0.25;
  * @param {number[]} props.maPeriods 要绘制的均线周期（默认 [20]）
  * @param {string} [props.periodLabel] 周期标签，用于副标题
  * @param {boolean} [props.hollow=true] K 线是否空心（true = 只描边不填充；false = 实心柱）
+ * @param {number|null} [props.virtualVolume=null] 当日「虚拟成交量」——按昨日同刻占全天比例外推的
+ *   今日全天量（口径见 tools/volumeCompare.js 的 paceVolume）。仅**日线**有意义：
+ *   传入后会在成交量副图最后一根柱子上叠一根虚线空心柱，高度即该预估值。
+ *   分钟线 / 周线 / 月线传 null（那几个周期"今日全天"的语义不成立）。
  */
-export default function KlineChart({ candles, title, maPeriods, periodLabel, hollow = true }) {
+export default function KlineChart({
+  candles, title, maPeriods, periodLabel, hollow = true, virtualVolume = null,
+}) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
   /** 当前视窗 [start, end]（百分比）的镜像；重绘时重置，用户缩放时由 datazoom 事件刷新 */
@@ -231,6 +237,36 @@ export default function KlineChart({ candles, title, maPeriods, periodLabel, hol
       barWidth: '60%',
     };
 
+    /**
+     * 虚拟成交量柱：数值 = 预估的今日全天量，画在**最后一根柱子的位置**上。
+     *
+     * ⚠ 不能另起一条 X 轴数据（那会多占一格、让虚柱跑到明天去）。
+     *   做法是新建一条 series，data 除最后一项外全为 null，最后一项放预估值——
+     *   类目轴按索引对齐，所以它自然与最后一根实柱重叠，
+     *   配合 barGap:'-100%' + 更宽的 barWidth 就形成「实柱套在虚柱里」的视觉效果。
+     */
+    const hasVirtual = Number.isFinite(virtualVolume) && virtualVolume > 0 && volumes.length > 0;
+    const virtualVolumeSeries = {
+      name: '虚拟成交量',
+      type: 'bar',
+      xAxisIndex: 1,
+      yAxisIndex: 1,
+      data: hasVirtual
+        ? volumes.map((_, i) => (i === volumes.length - 1 ? Number(virtualVolume) : null))
+        : [],
+      barWidth: '78%',       // 比实柱宽，虚柱边缘才露得出来
+      barGap: '-100%',       // 与实柱同位置叠放
+      z: 1,                  // 垫在实柱下面
+      itemStyle: {
+        color: 'transparent',
+        borderColor: '#c9a227',
+        borderWidth: 1.2,
+        borderType: 'dashed',
+        opacity: 0.95,
+      },
+      silent: false,
+    };
+
     /* ── 十字光标 tooltip ───────────────────────────────────── */
     const maNames = maSeries.map((s) => s.name);
     const tooltipRows = (idx) => {
@@ -287,8 +323,8 @@ export default function KlineChart({ candles, title, maPeriods, periodLabel, hol
         itemWidth: 14,
         itemHeight: 8,
         textStyle: { fontSize: 11, color: '#8b93a1' },
-        data: [...maNames, '成交量'],
-        selected: { 成交量: true },
+        data: [...maNames, '成交量', ...(hasVirtual ? ['虚拟成交量'] : [])],
+        selected: { 成交量: true, ...(hasVirtual ? { 虚拟成交量: true } : {}) },
       },
       tooltip: {
         trigger: 'axis',
@@ -374,12 +410,13 @@ export default function KlineChart({ candles, title, maPeriods, periodLabel, hol
           },
         },
         ...maSeries,
+        ...(hasVirtual ? [virtualVolumeSeries] : []),
         volumeSeries,
       ],
     };
 
     chart.setOption(option, true);
-  }, [candles, title, maPeriods, periodLabel, hollow]);
+  }, [candles, title, maPeriods, periodLabel, hollow, virtualVolume]);
 
   // aria-label 同时承担无障碍说明与"当前图表口径"的可读描述
   return (
