@@ -367,7 +367,194 @@ body {
   height: 620px;
 }
 
+/* ── 多指数量能面板（表格） ─────────────────────────── */
+/* 工具栏在面板之上：与页头留一点距离，与面板之间由 .panel-card 的 margin 收口 */
+.toolbar-lead { margin-bottom: 12px; }
+
+.panel-card {
+  padding: 12px 14px 8px;
+  margin-bottom: 12px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.panel-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--c-text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.panel-loading { color: var(--c-accent); }
+
+.panel-hint {
+  font-size: 12px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.panel-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}
+
+/**
+ * 表格：紧凑布局，**不铺满容器**。
+ *
+ * 之前 width:100% + 浏览器自动分配，把富余宽度平均摊给了各列——「指数」列被撑到 331px（25%），
+ * 而数字列也只有 5–6 个字符却被撑到 160–230px，整张表又空又散。
+ * 现在改为：表格按内容自然宽度（width:auto），列宽用 table-layout:fixed 精确控制，
+ * 面板右侧留白是刻意的——数据密度比铺满更重要。
+ */
+.panel-table {
+  /* max-content：表格宽度 = 各列指定宽度之和，不随容器拉伸 */
+  width: max-content;
+  min-width: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.panel-table th {
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c-text-3);
+  text-align: right;
+  white-space: nowrap;
+  background: var(--c-elevated);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.panel-table th.col-name { text-align: left; }
+
+.panel-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--c-border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.panel-table tbody tr { cursor: pointer; transition: background .1s; }
+.panel-table tbody tr:hover { background: rgba(76, 141, 255, .07); }
+.panel-table tbody tr.is-active { background: rgba(76, 141, 255, .12); }
+.panel-table tbody tr.is-active td:first-child { box-shadow: inset 3px 0 0 var(--c-accent); }
+.panel-table tbody tr.is-error { cursor: default; opacity: .7; }
+.panel-table tbody tr:last-child td { border-bottom: none; }
+
+.panel-table td.col-name {
+  text-align: left;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* ── 列宽（table-layout: fixed 下由表头 th 决定，按内容实际长度给） ──
+   #          36px  序号（最多两位数）
+   指数      128px  「沪深两市」+合计标签
+   涨跌幅     76px  -2.82%
+   同期差     76px  -12.1%
+   量能占比  132px  条形要横向空间，比数字列宽
+   推算全天   96px  12.72亿手（数字最长的一列）
+   全天节奏   76px  -12.1%
+   占两市     76px  45.9%
+   合计约 696px */
+.panel-table th.col-rank { width: 36px; text-align: right; padding-right: 10px; }
+.panel-table th.col-name { width: 128px; text-align: left; }
+.panel-table th.col-pct { width: 76px; }
+.panel-table th.col-num { width: 76px; }
+.panel-table th.col-pace { width: 96px; }
+.panel-table th.col-bar { width: 132px; }
+
+.panel-table td.col-rank {
+  text-align: right;
+  padding-right: 10px;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+.panel-table td.col-pct { font-weight: 600; }
+.panel-table th.col-pct,
+.panel-table td.col-pct { text-align: right; }
+
+.panel-table td.strong { color: var(--c-text); font-weight: 600; }
+.panel-table td.muted { color: var(--c-text-2); }
+
+.panel-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--c-text-3);
+}
+.panel-dot.up { background: var(--c-up); }
+.panel-dot.down { background: var(--c-down); }
+
+.panel-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--c-accent);
+  background: rgba(76, 141, 255, .12);
+  border: 1px solid rgba(76, 141, 255, .3);
+  border-radius: 4px;
+}
+.panel-tag.warn {
+  color: #e8b465;
+  background: rgba(232, 180, 101, .12);
+  border-color: rgba(232, 180, 101, .35);
+}
+
+.panel-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  background: #1d232c;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.panel-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--c-text-3);
+}
+.panel-bar-fill.up { background: var(--c-up); }
+.panel-bar-fill.down { background: var(--c-down); }
+.panel-bar-empty { color: var(--c-text-3); }
+
+.panel-err { font-size: 11px; color: #e8b465; }
+.panel-empty { padding: 24px; text-align: center; color: var(--c-text-3); }
+
+.panel-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 2px 2px;
+  font-size: 11px;
+  color: var(--c-text-3);
+}
+
+.panel-warn { color: #e8b465; }
+
 @media (max-width: 900px) {
   .volume-canvas { height: 480px; }
   .stat-value { font-size: 18px; }
+  .panel-hint { display: none; }
 }

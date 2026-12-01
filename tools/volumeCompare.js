@@ -52,6 +52,43 @@ function accumulate(day) {
 }
 
 /**
+ * 计算某指数的「最新价 / 涨跌幅」口径
+ *
+ * 口径说明（为什么不用接口的 preClose 字段）：
+ *  分时接口的 data.preClose 可能随 ndays 变化，且在「今日尚未开盘」时指向的是倒数第二日，
+ *  与页面上「今日 / 昨日」的语义不一致。这里直接用分时序列自身推导，与页面口径天然一致：
+ *    baseClose = 前一日（prev）最后一个分时点的收盘价 —— 指数分时末点即当日官方收盘价
+ *    lastPrice = 今日（today）最后一个分时点的价格
+ *    changePct = lastPrice / baseClose − 1
+ *  今日未开盘（只有昨日数据）时，lastPrice 退回昨日最后价，涨跌幅为昨日的全天涨跌幅。
+ *
+ * @param {object|null} today accumulate() 结果
+ * @param {object|null} prev    accumulate() 结果
+ * @returns {{ lastPrice: number|null, baseClose: number|null, changePct: number|null,
+ *   baseDate: string|null, baseSource: 'prevDay'|'prevDayUnavailable' }}
+ */
+function priceSnapshot(today, prev) {
+  const lastPoint = (day) => (day && day.points.length ? day.points[day.points.length - 1] : null);
+  const todayLast = lastPoint(today);
+  const prevLast = lastPoint(prev);
+
+  // 今日未开盘：today 实际是上一交易日，此时以再前一日为基准（prev 就是它）
+  const lastPrice = todayLast?.price ?? null;
+  const baseClose = prevLast?.price ?? null;
+  const changePct = lastPrice != null && baseClose
+    ? ((lastPrice - baseClose) / baseClose) * 100
+    : null;
+
+  return {
+    lastPrice,
+    baseClose,
+    changePct,
+    baseDate: prevLast ? prev.date : null,
+    baseSource: prevLast ? 'prevDay' : 'prevDayUnavailable',
+  };
+}
+
+/**
  * 对比最近两个交易日的分时成交量
  * @param {Array<{date:string, points:Array}>} days 升序的多日分时
  * @param {object} [options]
@@ -73,7 +110,7 @@ function accumulate(day) {
 export function compareIntradayVolumes(days) {
   const { today: todayDay, prev: prevDay } = pickLatestTwoDays(days);
   if (!todayDay) {
-    return { today: null, prev: null, rows: [], summary: null };
+    return { today: null, prev: null, rows: [], summary: null, price: priceSnapshot(null, null) };
   }
 
   const today = accumulate(todayDay);
@@ -103,7 +140,9 @@ export function compareIntradayVolumes(days) {
   });
 
   const summary = buildSummary(today, prev);
-  return { today, prev, rows, summary };
+  // 涨跌幅口径与「今日 / 昨日」同源：基准 = 前一日最后分时价（见 priceSnapshot 注释）
+  const price = priceSnapshot(today, prev);
+  return { today, prev, rows, summary, price };
 }
 
 /** 汇总指标：同期对比 + 按昨日节奏外推全天 */
@@ -167,6 +206,106 @@ function buildSummary(today, prev) {
 }
 
 /**
+ * 多指数面板：把一批指数的分时数据汇总成「一行一个指数」的对比表数据
+ *
+ * 一次请求返回 9 个指数 + 沪深两市合计，页面表格据此同刻横比。
+ * 每行都复用 compareIntradayVolumes() 的 summary，保证与下方主图同一套口径
+ * （同期 = 该指数自己最后一个已走分钟；外推 = 按该指数昨日同期占全天比例）。
+ *
+ * @param {Array<{key:string,label?:string,name?:string,days?:Array|null,error?:string|null,partial?:boolean}>} items
+ *   api/trends.js 的 getIndexTrendsBatch() 返回值
+ * @returns {{
+ *   rows: Array<object>, lastTime: string|null, todayDate: string|null,
+ *   prevDate: string|null, minutes: number|null, failed: Array<object>
+ * }}
+ *   rows 每项：
+ *     key / label / aggregate / error / partial
+ *     summary          = compareIntradayVolumes().summary（无数据时 null）
+ *     volume / amount  = summary 里对应口径的 { todayCum, diffPct, pace }
+ *     amountShare      = 该指数同期成交额 / 沪深两市合计同期成交额（可 >1，因各指数成分重叠；仅作参考）
+ *     volumeBar        = 该指数同期成交量 / 各行最大成交量（0—1，纯视觉纵横比）
+ *     amountBar        = 同上，成交额口径
+ */
+export function summarizeMultiIndex(items) {
+  const list = Array.isArray(items) ? items : [];
+
+  const rows = list.map((item) => {
+    if (!item || !item.days || !item.days.length) {
+      return {
+        key: item?.key || '',
+        label: item?.label || item?.name || '—',
+        aggregate: Boolean(item?.aggregate),
+        error: item?.error || '无数据',
+        partial: Boolean(item?.partial),
+        summary: null,
+        volume: null,
+        amount: null,
+        /** 涨跌幅口径：{ lastPrice, baseClose, changePct, baseDate }，无数据时全 null */
+        price: null,
+        amountShare: null,
+      };
+    }
+    const compared = compareIntradayVolumes(item.days);
+    const summary = compared.summary;
+    return {
+      key: item.key,
+      label: item.label || item.name || item.key,
+      /** 合计行（沪深两市）：由多个分项逐分钟求和，展示上单独标记 */
+      aggregate: Boolean(item.aggregate),
+      error: null,
+      partial: Boolean(item.partial),
+      summary,
+      // 直接引用 summary 的子对象（不裁剪字段）：表格要用 prevCumSame / paceDiffPct / diff 等
+      volume: summary ? summary.volume : null,
+      amount: summary ? summary.amount : null,
+      // 涨跌幅：今日最后分时价 vs 前一日最后分时价（与「今日/昨日」同源，见 priceSnapshot）
+      price: compared.price || null,
+      amountShare: null,
+    };
+  });
+
+  // 占比与条形基准只在「有数据」的行之间做；失败行的展示顺序由页面自己决定
+  const valid = rows.filter((r) => r.amount && Number.isFinite(r.amount.todayCum) && r.amount.todayCum > 0);
+
+  /**
+   * 占比口径：只对「沪深两市合计」这一行有分母才成立。
+   * 各指数之间互相重叠（沪深300 的成分同时计入上证 / 深证），
+   * 拿「全体求和」当分母会把同一笔成交重复计入，得出 100% 以上的假占比，故不采用。
+   */
+  const allRow = rows.find((r) => r.aggregate && r.summary);
+  const allAmount = allRow?.amount?.todayCum;
+  rows.forEach((row) => {
+    // 注意用 > 0 而非 != null：某些指数（如腾讯口径的北证50）不返回成交额，
+    // 其 todayCum 是 0 而非 null，用 != null 会算出 0.0% 的假占比
+    row.amountShare = allAmount > 0 && (row.amount?.todayCum ?? 0) > 0 && !row.aggregate
+      ? row.amount.todayCum / allAmount
+      : null;
+  });
+
+  /** 条形图基准：取所有有效行里的最大值（通常就是沪深两市合计），只用于视觉纵横比，不含占比含义 */
+  const maxVolume = valid.reduce((m, r) => Math.max(m, r.volume?.todayCum ?? 0), 0);
+  const maxAmount = valid.reduce((m, r) => Math.max(m, r.amount?.todayCum ?? 0), 0);
+  rows.forEach((row) => {
+    row.volumeBar = maxVolume > 0 && (row.volume?.todayCum ?? 0) > 0 ? row.volume.todayCum / maxVolume : null;
+    row.amountBar = maxAmount > 0 && (row.amount?.todayCum ?? 0) > 0 ? row.amount.todayCum / maxAmount : null;
+  });
+
+  const first = rows.find((r) => r.summary);
+  const lastTimes = rows.map((r) => r.summary?.lastTime).filter(Boolean);
+
+  return {
+    rows,
+    /** 各指数最后一个已走分钟（正常交易日彼此相同；停牌/数据滞后时会不同） */
+    lastTime: lastTimes.length ? lastTimes[0] : null,
+    lastTimes,
+    todayDate: first?.summary?.todayDate || null,
+    prevDate: first?.summary?.prevDate || null,
+    minutes: first?.summary?.todayMinutes ?? null,
+    failed: rows.filter((r) => !r.summary).map((r) => ({ key: r.key, label: r.label, error: r.error })),
+  };
+}
+
+/**
  * 分时「量能节奏」描述：把今日累计曲线与昨日同时点曲线相比，给出偏放量 / 偏缩量判断
  * （纯文本结论，供页面提示条使用；不给投资建议，只描述数据）
  */
@@ -180,4 +319,9 @@ export function describePace(summary) {
     : `较前一日同刻缩量 ${abs.toFixed(1)}%`;
 }
 
-export default { compareIntradayVolumes, pickLatestTwoDays, describePace };
+export default {
+  compareIntradayVolumes,
+  pickLatestTwoDays,
+  summarizeMultiIndex,
+  describePace,
+};

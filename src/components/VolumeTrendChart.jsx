@@ -9,6 +9,7 @@ import {
   MarkPointComponent,
   MarkLineComponent,
   AxisPointerComponent,
+  TitleComponent,
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
@@ -21,6 +22,8 @@ echarts.use([
   MarkPointComponent,
   MarkLineComponent,
   AxisPointerComponent,
+  // 图表的 title / subtext 靠它渲染；漏注册不会报错崩页，只会静默不显示标题
+  TitleComponent,
   CanvasRenderer,
 ]);
 

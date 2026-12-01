@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import IndexVolumePanel from '../components/IndexVolumePanel.jsx';
 import VolumeTrendChart from '../components/VolumeTrendChart.jsx';
-import { getIndexTrends, INDEX_OPTIONS } from '../../api/trends.js';
-import { compareIntradayVolumes, describePace } from '../../tools/volumeCompare.js';
-import { fmtAmount, fmtPct, trendColor } from '../utils/format.js';
+import { getIndexTrendsBatch, INDEX_OPTIONS, PANEL_INDEX_KEYS } from '../../api/trends.js';
+import { compareIntradayVolumes, describePace, summarizeMultiIndex } from '../../tools/volumeCompare.js';
+import { fmtPct, trendColor } from '../utils/format.js';
 
 const STORAGE_KEY = 'volume-page:index';
 /** 拉 3 日是"今日未开盘 / 早盘刚开盘"时仍能凑出两个完整交易日 */
@@ -57,13 +58,14 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
   ));
   const [metric, setMetric] = useState('volume');
 
-  const [result, setResult] = useState(null);
+  /** 面板原始数据：一次取全部指数，主图与表格共用，避免同一指数请求两遍 */
+  const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
   /** 秒级倒计时刷新提示 */
   const [countdown, setCountdown] = useState(REFRESH_MS / 1000);
-  /** 递增序号：切指数时丢弃过期响应 */
+  /** 递增序号：丢弃过期响应 */
   const requestSeq = useRef(0);
 
   const load = useCallback(async () => {
@@ -72,10 +74,18 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
     setLoading(true);
     setError('');
     try {
-      const trends = await getIndexTrends(indexKey, { ndays: NDAYS });
+      // 面板指数含「沪深两市合计」，其分项（沪 / 深）与单指数请求共用，故一次批量取数即可
+      const batch = await getIndexTrendsBatch(PANEL_INDEX_KEYS, { ndays: NDAYS });
       if (seq !== requestSeq.current) return;
-      const compared = compareIntradayVolumes(trends.days);
-      setResult({ name: trends.name, days: trends.days, ...compared });
+
+      setItems(batch);
+
+      const okCount = batch.filter((b) => b.days && b.days.length).length;
+      if (!okCount) setError('全部分时接口均无数据，请稍后重试');
+      else if (okCount < batch.length) {
+        const bad = batch.filter((b) => !b.days || !b.days.length).map((b) => b.label);
+        setError(`部分指数取数失败：${bad.join('、')}（其余指数正常）`);
+      }
       setLastUpdated(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
       setCountdown(REFRESH_MS / 1000);
     } catch (err) {
@@ -84,15 +94,19 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [indexKey]);
+  }, []);
 
-  // 切指数：立即重取，并把当前指数写回地址栏（replaceState 不产生历史记录、也不二次触发 hashchange）
+  // 首屏 / 手动刷新取数
   useEffect(() => {
     load();
+  }, [load]);
+
+  // 切指数只写回地址栏与本地记录，不重新请求（数据已在面板批次里）
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEY, indexKey);
     const target = `#/volume/${indexKey}`;
     if (window.location.hash !== target) window.history.replaceState(null, '', target);
-  }, [load, indexKey]);
+  }, [indexKey]);
 
   // 外部（导航 / 手改地址）带来的指数变化，同步进状态
   useEffect(() => {
@@ -120,6 +134,18 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
     }, 1000);
     return () => clearInterval(tick);
   }, [load]);
+
+  /** 面板汇总（同刻横比）：一次算好，表格与主图共用一套 summary 口径 */
+  const panel = useMemo(() => (items ? summarizeMultiIndex(items) : null), [items]);
+
+  /** 当前指数的主图数据：直接从批次里取，不再单独请求 */
+  const result = useMemo(() => {
+    if (!items) return null;
+    const item = items.find((it) => it.key === indexKey);
+    if (!item || !item.days || !item.days.length) return null;
+    const compared = compareIntradayVolumes(item.days);
+    return { name: item.name || item.label, days: item.days, ...compared };
+  }, [items, indexKey]);
 
   const summary = result?.summary;
   const isVolume = metric === 'volume';
@@ -169,27 +195,12 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
       <header className="app-header">
         <h1>大盘分时量能对比</h1>
         <span className="app-header-note">
-          昨日 vs 今日逐分钟对比 ｜ 数据源：东方财富分时（浏览器直连，60 秒自动刷新）
+          各指数同刻横比 + 单指数昨日 vs 今日逐分钟对比 ｜ 数据源：腾讯行情分时（浏览器直连，60 秒自动刷新）
         </span>
       </header>
 
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); load(); }}>
-        <div className="field">
-          <span className="label">指数</span>
-          <div className="segmented">
-            {INDEX_OPTIONS.map((o) => (
-              <button
-                key={o.key}
-                type="button"
-                className={o.key === indexKey ? 'seg active' : 'seg'}
-                onClick={() => setIndexKey(o.key)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
+      {/* 工具栏在面板之上：指标切换同时作用于「面板表格 + 下方主图」，刷新针对整批指数 */}
+      <form className="toolbar toolbar-lead" onSubmit={(e) => { e.preventDefault(); load(); }}>
         <div className="field">
           <span className="label">指标</span>
           <div className="segmented">
@@ -221,6 +232,16 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
       </form>
 
       {error && <div className="alert">{error}</div>}
+
+      {panel && (
+        <IndexVolumePanel
+          panel={panel}
+          metric={metric}
+          indexKey={indexKey}
+          onSelect={setIndexKey}
+          loading={loading}
+        />
+      )}
 
       {summary && (
         <div className="stat-cards">

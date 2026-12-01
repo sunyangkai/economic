@@ -11,15 +11,16 @@
 | 位置 | 内容 |
 | --- | --- |
 | `src/pages/KlinePage.jsx` | K 线行情页主界面（周期 / 复权 / 均线（默认仅 20 日线）/ K 线空心·实心（默认空心，选择记入 localStorage）/ 预设标的；副图仅成交量） |
-| `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（昨日 vs 今日逐分钟成交量 / 成交额，含同期差与按昨日节奏外推的全天量） |
+| `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
+| `src/components/IndexVolumePanel.jsx` | 多指数分时量能面板（一行一个指数同刻横比：涨跌幅、同期量/额、同期差、强弱条、推算全天、占两市；点行切换主图） |
 | `src/components/KlineChart.jsx` | ECharts 图表组件（深色主题：轴 / 网格 / tooltip / 滑块按深底配色） |
 | `src/components/VolumeTrendChart.jsx` | 量能对比图（上格两日累计曲线 + 下格每分钟量柱，深色主题） |
 | `src/utils/` | `format.js` 数据格式化、`indicator.js` 技术指标（MA / MACD / RSI） |
 | `src/styles.css` | 页面深色主题色板（`color-scheme: dark`，变量集中在 `:root`） |
 | `public/` | `index.html` 模板（内联深色背景 + `theme-color`，避免首屏白闪）、`favicon.svg`（深色图标） |
 | `api/kline.js` | K 线数据接口（腾讯行情：日 / 周 / 月线、分钟线、实时快照），浏览器可直连 |
-| `api/trends.js` | 大盘分时接口（东财 push2his：多日逐分钟价 / 量 / 额，含「沪深两市」多指数求和），浏览器可直连 |
-| `tools/volumeCompare.js` | 分时量能对比纯计算（两日对齐、累计曲线、同期差、按昨日节奏外推全天） |
+| `api/trends.js` | 大盘分时接口（**腾讯 web.ifzq day/query**：最近 5 个交易日的逐分钟价 / 量 / 额，含「沪深两市」多指数求和；`getIndexTrendsBatch` 批量取数带并发上限），浏览器可直连 |
+| `tools/volumeCompare.js` | 分时量能对比纯计算（两日对齐、累计曲线、同期差、按昨日节奏外推全天；`summarizeMultiIndex` 汇总多指数面板行） |
 | `scripts/stockScreener.js` | 命令行选股器（市值 + 营收同比筛选，导出 CSV），`node scripts/stockScreener.js --help` |
 | `webpack.config.js` | 构建配置（devServer 端口 5180，输出 `dist/`） |
 
@@ -37,7 +38,14 @@ npm run preview   # 生产模式预览，端口 5181
 | --- | --- |
 | `/` 或 `#/kline` | K 线行情 |
 | `#/volume` | 大盘分时量能对比（取上次选择的指数） |
-| `#/volume/<key>` | 直达指定指数：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `bj50` `all`（沪深两市合计） |
+| `#/volume/<key>` | 直达指定指数（面板中点击任一行同样会切到这里）：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `bj50` `all`（沪深两市合计） |
+
+> 面板口径：顶部表格一次拉齐 10 个指数（`getIndexTrendsBatch`，4 路并发），同一时点横比；
+> 「同期差」= 今日此刻累计 ÷ 昨日同一分钟累计 − 1，「推算全天」= 按昨日「同刻占全天比例」外推，
+> 「占两市」分母为沪深两市合计，各指数成分互相重叠、占比之和不为 100%。
+>
+> 腾讯源两条口径：①接口每行是**当日累计量 / 额**，`api/trends.js` 已做相邻差分还原成每分钟口径；
+> ②完整交易日 **242 行**（含 13:00，东财旧口径是 241 行无 13:00），北证50 不返回成交额，故其「占两市」显示 —。
 
 **图表手势（macOS 触控板）**
 
