@@ -34,6 +34,7 @@ const WATCHLIST = [
   { code: '600809', label: '山西汾酒' },
   { code: '002594', label: '比亚迪' },
   { code: '002352', label: '顺丰控股' },
+  { code: '300502', label: '新易盛' },
 ];
 const COUNT_OPTIONS = [120, 250, 320, 500, 800];
 /** 默认只勾选 20 日线；其余周期按需在均线按钮上叠加 */

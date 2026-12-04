@@ -107,10 +107,18 @@ export default function IntradayChart({
 
     const base = Number.isFinite(Number(prevClose)) ? Number(prevClose) : null;
     const last = prices[prices.length - 1];
-    // 价格轴以昨收为中心上下对称，涨跌幅视觉可比（分时图的通行做法）
+    /**
+     * 价格轴范围：以昨收为中心上下对称（分时图的通行做法，涨跌幅视觉可比）。
+     *
+     * ⚠ 必须把**叠加线**也算进来：叠加标的的振幅常远大于主标的
+     * （实测药明康德振幅 3.32 元、创业板50 归一化后 8.78 元），
+     * 若只按主标的算范围，叠加线会有大半被裁在坐标轴外而「显示不全」（2026-12-04 用户报告）。
+     */
+    const overlayVals = Array.isArray(overlay?.values) ? overlay.values.filter((v) => v != null) : [];
+    const allVals = overlayVals.length ? [...prices, ...overlayVals] : prices;
     const maxDev = base == null
-      ? Math.max(...prices.map((v) => Math.abs(v - (prices[0] ?? 0))), 0.01)
-      : Math.max(...prices.map((v) => Math.abs(v - base)), base * 0.002);
+      ? Math.max(...allVals.map((v) => Math.abs(v - (allVals[0] ?? 0))), 0.01)
+      : Math.max(...allVals.map((v) => Math.abs(v - base)), base * 0.002);
     const yMin = base == null ? undefined : base - maxDev * 1.05;
     const yMax = base == null ? undefined : base + maxDev * 1.05;
 
