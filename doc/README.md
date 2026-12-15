@@ -82,12 +82,12 @@ tools/ = 纯计算层（valuation.js 估值 CLI、pdf2text.js PDF 提取、swInd
 ## 文档网页化（`.mdx`，2026-12-15 试行）
 
 - **形态**：文档仍是 markdown 写法（模板规范不变），需要时插入原生语义标签；**逐篇**把 `.md` 改名为 `.mdx` 即可在页面看（不保留两份）。已迁 13 篇：`doc/估值理论/估值模型.mdx`、药明康德与海康威视两家的主报告 / 两期财报跟踪 / 三张知识库卡。
-- **在页面看**：本地 `npm run dev` → 打开 `#/doc`（列表）→ `#/doc/<路径>`，如 `#/doc/估值理论/估值模型`；也可点侧栏「文档研究」。
+- **在页面看**：本地 `npm run dev` → 打开 `#/doc`（列表：按四层结构分类为方法层 / 知识库 / 公司事实 / 研究报告，可搜索）→ `#/doc/<路径>`，如 `#/doc/估值理论/估值模型`；也可点侧栏「文档研究」。
 - **能写什么**：Markdown + GFM + `$…$` / `$$…$$`（KaTeX），外加**原生语义标签**（`<details>` `<summary>` `<figure>` `<figcaption>` `<dl>` `<dt>` `<dd>` `<mark>` `<kbd>` `<aside class="doc-note">`）与登记过的组件（`<Note type="tip|warn">…</Note>`）。`class` 只认约定值：`doc-note` / `doc-note-warn` / `doc-note-tip` / `up` / `down` / `level`（风险等级列的居中定宽，原 `display:inline-block;min-width:3.2em` 的写法）。
 - **不能写**：`style=`、`<style>`、`<script>`、`<iframe>`、事件属性、行首 `import` / `export`、`{…}` 表达式；颜色 / 间距一律进 `src/doc.css`。
 - **两个坑**：①正文里 `<数字`（如 `<2%`）必须写 `&lt;`，否则 MDX 编译失败；②`<details>` 要独占一行、内部 Markdown 前后留空行。
 - **链接**：文档之间按源码相对路径写 markdown 链接（如 `财报跟踪/2026中报.mdx`、`../药明康德.mdx`），页面会自动解析成 `#/doc/…`；指向目录的链接（如 `财报跟踪/`）页面不跳转，只显示文字；外链自动新窗口打开。
-- **代码位置**：`src/pages/DocPage.jsx`（渲染 + 目录）、`src/utils/docDocs.js`（路由取数）、`src/components/DocMdxComponents.jsx`（组件登记）、`src/doc.css`（全部样式）、`webpack.config.js` 的 `.mdx` 规则。
+- **代码位置**：`src/pages/DocPage.jsx`（渲染 + 目录 + 列表页）、`src/utils/docDocs.js`（路由取数）、`src/utils/docTaxonomy.js`（四层分类规则：路径 → 方法层 / 知识库 / 公司事实 / 研究报告 / 其他，列表与面包屑共用）、`src/components/DocMdxComponents.jsx`（组件登记）、`src/doc.css`（全部样式）、`webpack.config.js` 的 `.mdx` 规则。
 - **不做**：不产出、不提交编译后的 HTML；不重建 `doc/网页研报/` 与 `tools/md2html.js`（那是另一套批处理副本）。
 
 ## 注记

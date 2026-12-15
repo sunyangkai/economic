@@ -13,9 +13,10 @@
 | `src/pages/KlinePage.jsx` | K 线行情页主界面（一行「代码查询 + 快捷/叠加/筛选 三个抽屉」；左 K 线 / 右 分时图分栏；分时图 1.5 秒自动刷新） |
 | `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
 | `src/pages/EtfHoldingPage.jsx` | 国家队 ETF 持仓跟踪页（14 只样本：披露持仓 / 隐含市值 → 当前份额与占比 → 季环比、份额透视、组合份额走势） |
-| `src/pages/DocPage.jsx` | 文档研究页（`#/doc` 列表 + `#/doc/<路径>` 正文）：打开 doc/ 下的 .mdx，编译成 React 组件渲染；右侧目录从正文 h2/h3 抽 |
+| `src/pages/DocPage.jsx` | 文档研究页（`#/doc` 列表 + `#/doc/<路径>` 正文）：列表按四层结构（方法层 / 知识库 / 公司事实 / 研究报告）分类并支持搜索；正文打开 doc/ 下的 .mdx 渲染，右侧目录从正文 h2/h3 抽 |
 | `src/components/DocMdxComponents.jsx` | 文档正文可用的自定义组件（目前只有 `<Note>`，提示 / 口径块） |
 | `src/utils/docDocs.js` | 文档路由取数：`import.meta.webpackContext` 惰性收集 doc/ 下的 .mdx |
+| `src/utils/docTaxonomy.js` | 文档分类规则：把 doc/ 路径归并成四层结构（方法层 / 知识库 / 公司事实 / 研究报告 / 其他），供列表页与文档页面包屑使用 |
 | `src/doc.css` | 文档正文样式（沿用页面宣纸变量；文档源文件不写样式） |
 | `src/components/NationalTeamTable.jsx` | 国家队样本明细表（可排序；倒挂识别并标「已减持≥N」） |
 | `src/components/ShareTrendChart.jsx` | 组合份额走势图（柱 = 14 只合计份额，折线 = 环比） |
@@ -57,7 +58,7 @@ npm run preview   # 生产模式预览，端口 5181
 | `#/volume` | 大盘分时量能对比（取上次选择的指数） |
 | `#/volume/<key>` | 直达指定指数（面板中点击任一行同样会切到这里）：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `kczz` `bj50` `all`（沪深两市合计） |
 | `#/etf` | 国家队 ETF 持仓跟踪（2025Q4 汇金合计持有 >50% 的 14 只样本） |
-| `#/doc` | 文档研究列表（已迁移为 .mdx 的文档） |
+| `#/doc` | 文档研究列表（按四层结构分类 + 搜索；只列已迁移为 .mdx 的文档） |
 | `#/doc/<路径>` | 文档正文（如 `#/doc/估值理论/估值模型`） |
 
 > 面板口径：顶部表格一次拉齐 11 个指数（`getIndexTrendsBatch`，4 路并发），同一时点横比；

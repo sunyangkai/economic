@@ -1,6 +1,7 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import docComponents from '../components/DocMdxComponents.jsx';
 import { findDoc, listDocs, hasDoc, resolveDocHref } from '../utils/docDocs.js';
+import { buildDocIndex, docBreadcrumb, docSearchText } from '../utils/docTaxonomy.js';
 import '../doc.css';
 import 'katex/dist/katex.min.css';
 
@@ -93,40 +94,116 @@ function DocContent({ Content, route, linkRoute }) {
   );
 }
 
-/** 文档列表（#/doc）：当前只列已迁移为 MDX 的文档，按目录分组 */
+/**
+ * 文档列表（#/doc）：当前只列已迁移为 MDX 的文档。
+ * 不按物理目录平铺，而是按 doc/README 的四层结构分类：
+ * 方法层 / 知识库 / 公司事实 / 研究报告 / 其他；分类规则见 utils/docTaxonomy.js。
+ */
 function DocIndex() {
-  const groups = useMemo(() => {
-    const map = new Map();
-    for (const it of listDocs()) {
-      if (!map.has(it.dir)) map.set(it.dir, []);
-      map.get(it.dir).push(it);
-    }
-    return [...map.entries()];
-  }, []);
+  const allDocs = useMemo(() => listDocs(), []);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState('all');
+
+  const keyword = query.trim().toLowerCase();
+  const filtered = useMemo(() => (
+    keyword
+      ? allDocs.filter((doc) => docSearchText(doc.route).includes(keyword))
+      : allDocs
+  ), [allDocs, keyword]);
+  const sections = useMemo(() => buildDocIndex(filtered), [filtered]);
+
+  const tabs = [
+    { id: 'all', title: '全部', count: filtered.length },
+    ...sections
+      .filter((section) => section.id !== 'other' || section.count > 0 || active === 'other')
+      .map(({ id, title, count }) => ({ id, title, count })),
+  ];
+  const visibleSections = active === 'all'
+    ? sections.filter((section) => section.count > 0)
+    : sections.filter((section) => section.id === active);
 
   return (
     <div className="app doc-index">
       <header className="app-header">
         <h1>文档研究</h1>
-        <span className="app-header-note">已迁移为 MDX 的文档 ｜ 样式由 src/doc.css 统一管理，正文不带样式</span>
+        <span className="app-header-note">
+          按 doc/README 四层结构分类 · 已迁移为 .mdx 的文档 {allDocs.length} 篇
+        </span>
       </header>
 
-      {groups.length === 0 && <p className="doc-index-empty">还没有迁移为 MDX 的文档。</p>}
-      {groups.map(([dir, items]) => (
-        <section key={dir} className="doc-group">
-          <h2>{dir}</h2>
-          <ul>
-            {items.map((it) => (
-              <li key={it.route}>
-                <a href={`#/doc/${it.route}`}>{it.name}</a>
-              </li>
-            ))}
-          </ul>
+      <div className="doc-index-bar">
+        <div className="doc-tabs" role="tablist" aria-label="文档分类">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active === tab.id}
+              className={active === tab.id ? 'active' : undefined}
+              onClick={() => setActive(tab.id)}
+            >
+              {tab.title}
+              <span className="doc-tab-count">{tab.count}</span>
+            </button>
+          ))}
+        </div>
+        <input
+          className="doc-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="搜索文档、公司或行业"
+          aria-label="搜索文档、公司或行业"
+        />
+      </div>
+
+      {visibleSections.length === 0 && (
+        <p className="doc-index-empty">
+          {keyword ? `没有匹配「${query.trim()}」的文档。` : '还没有迁移为 MDX 的文档。'}
+        </p>
+      )}
+
+      {visibleSections.map((section) => (
+        <section key={section.id} className="doc-section">
+          <div className="doc-section-head">
+            <h2>{section.title}</h2>
+            <span className="doc-section-hint">{section.hint}</span>
+            <span className="doc-section-count">{section.count} 篇</span>
+          </div>
+
+          {section.count === 0 ? (
+            <p className="doc-index-empty">
+              {keyword ? `该分类下没有匹配「${query.trim()}」的文档。` : '该分类暂无已迁移为 MDX 的文档。'}
+            </p>
+          ) : (
+            section.areas.map((area) => (
+              <div key={area.key} className="doc-area">
+                <h3 className="doc-area-title">{area.title}</h3>
+                <div className="doc-buckets">
+                  {area.groups.map((group) => (
+                    <div key={group.key} className="doc-bucket">
+                      {group.title && <h4 className="doc-bucket-title">{group.title}</h4>}
+                      <ul className="doc-doc-list">
+                        {group.docs.map((doc) => (
+                          <li key={doc.route}>
+                            <a href={`#/doc/${doc.route.split('/').map(encodeURIComponent).join('/')}`}>
+                              {doc.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
         </section>
       ))}
 
       <p className="doc-index-foot">
-        其余文档仍以 Markdown 存在，尚未迁移；写新文档的做法见 <code>AGENTS.md</code> 与 <code>doc/README.md</code>。
+        仅列出已迁移为 <code>.mdx</code> 的文档；分类按 <code>doc/README.md</code> 的四层结构由路径自动归并。
+        其余文档仍以 Markdown 存在，尚未迁移。
       </p>
     </div>
   );
@@ -141,6 +218,7 @@ export default function DocPage({ docPath }) {
   const found = useMemo(() => findDoc(docPath), [docPath]);
   const route = prettyPath(docPath);
   const encodedRoute = route.split('/').map(encodeURIComponent).join('/');
+  const crumbs = useMemo(() => docBreadcrumb(route), [route]);
 
   // 每个文档一个有独立 chunk 的 MDX 组件；路由变化时 lazy 会重新创建
   const Content = useMemo(() => (found ? lazy(found.load) : null), [found]);
@@ -169,8 +247,12 @@ export default function DocPage({ docPath }) {
     <div className="app doc-page">
       <div className="doc-crumb">
         <a href="#/doc">文档研究</a>
-        <span>/</span>
-        <span>{route}</span>
+        {crumbs.map((crumb, index) => (
+          <Fragment key={`${index}-${crumb}`}>
+            <span>/</span>
+            <span>{crumb}</span>
+          </Fragment>
+        ))}
       </div>
       <Suspense fallback={<div className="page-fallback">文档加载中…</div>}>
         <DocContent Content={Content} route={encodedRoute} linkRoute={route} />
