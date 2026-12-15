@@ -209,9 +209,9 @@ export function renderIndex(root = '.') {
     a.sw_l1.localeCompare(b.sw_l1, 'zh') || a.sw_l2.localeCompare(b.sw_l2, 'zh') || a.name.localeCompare(b.name, 'zh'));
   for (const c of sorted) {
     const p = pathsOf(c);
-    const hasReport = existsSync(`${root}/${p.report}/${c.name}.md`);
+    const hasReport = existsSync(`${root}/${p.report}/${c.name}.md`) || existsSync(`${root}/${p.report}/${c.name}.mdx`);
     const trackDir = `${root}/${p.report}/财报跟踪`;
-    const tracks = existsSync(trackDir) ? readdirSync(trackDir).filter((f) => f.endsWith('.md')) : [];
+    const tracks = existsSync(trackDir) ? readdirSync(trackDir).filter((f) => f.endsWith('.md') || f.endsWith('.mdx')) : [];
     const hasCard = existsSync(`${root}/${p.knowledge}`);
     const hasOrig = existsSync(`${root}/${p.originals}`);
     const link = `\`${p.report}/\``;

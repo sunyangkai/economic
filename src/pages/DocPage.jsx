@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import docComponents from '../components/DocMdxComponents.jsx';
-import { findDoc, listDocs } from '../utils/docDocs.js';
+import { findDoc, listDocs, hasDoc, resolveDocHref } from '../utils/docDocs.js';
 import '../doc.css';
 import 'katex/dist/katex.min.css';
 
@@ -9,10 +9,40 @@ function prettyPath(docPath) {
   return decodeURIComponent(String(docPath || '')).replace(/\.mdx$/, '');
 }
 
+/**
+ * 文档正文里的链接：
+ *   · 站内相对链接（如 `财报跟踪/2026中报.mdx`、`../药明康德.mdx`）→ 解析成 `#/doc/…`；
+ *   · 指向目录的链接（如 `财报跟踪/`）→ 页面没有目录页，渲染成普通文字，避免死链；
+ *   · 外链 → 新窗口打开。
+ */
+function renderDocLink(route) {
+  return function DocLink({ href, children, ...rest }) {
+    if (!href || /^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) {
+      const external = /^https?:/i.test(href || '');
+      return (
+        <a
+          href={href}
+          {...rest}
+          {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+        >
+          {children}
+        </a>
+      );
+    }
+    const target = resolveDocHref(href, route);
+    if (!target || !target.startsWith('#/doc/')) return <span>{children}</span>;
+    const docRoute = decodeURIComponent(target.slice('#/doc/'.length));
+    if (!hasDoc(docRoute)) return <span>{children}</span>;
+    return <a href={target} {...rest}>{children}</a>;
+  };
+}
+
 /** 右侧目录：从正文里已渲染的 h2 / h3 抽（锚点由构建期的 rehype-slug 生成） */
-function DocContent({ Content, route }) {
+function DocContent({ Content, route, linkRoute }) {
   const bodyRef = useRef(null);
   const [toc, setToc] = useState([]);
+  // 链接解析用「已解码」的路径当基准（路由里的中文是百分号编码的）
+  const linkComponents = useMemo(() => ({ ...docComponents, a: renderDocLink(linkRoute) }), [linkRoute]);
 
   useEffect(() => {
     const root = bodyRef.current;
@@ -42,7 +72,7 @@ function DocContent({ Content, route }) {
   return (
     <>
       <article className="doc" ref={bodyRef}>
-        <Content components={docComponents} />
+        <Content components={linkComponents} />
       </article>
       {toc.length > 0 && (
         <nav className="doc-toc" aria-label="目录">
@@ -143,7 +173,7 @@ export default function DocPage({ docPath }) {
         <span>{route}</span>
       </div>
       <Suspense fallback={<div className="page-fallback">文档加载中…</div>}>
-        <DocContent Content={Content} route={encodedRoute} />
+        <DocContent Content={Content} route={encodedRoute} linkRoute={route} />
       </Suspense>
     </div>
   );

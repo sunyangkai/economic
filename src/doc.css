@@ -244,6 +244,13 @@
 .doc .down { color: var(--c-down); }
 .doc .up, .doc .down { font-variant-numeric: tabular-nums; }
 
+/* 风险等级列（原 span 的 inline-block 居中） */
+.doc .level {
+  display: inline-block;
+  min-width: 3.2em;
+  text-align: center;
+}
+
 /* 图片（若文档引用） */
 .doc img { max-width: 100%; height: auto; border-radius: 3px; }
 .doc figure { margin: 18px 0; }
