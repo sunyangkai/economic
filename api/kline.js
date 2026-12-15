@@ -66,13 +66,21 @@ export const getPeriod = (key) => PERIODS.find((p) => p.key === key) || PERIODS[
 /** 分钟线天生无复权数据，复权开关对它无意义 */
 export const supportsAdjust = (periodKey) => getPeriod(periodKey).kind === 'day';
 
-/** 依据证券代码推断市场前缀（口径参考 api/quote.js 的 inferMarket；北交所不在支持范围） */
+/**
+ * 依据证券代码推断市场前缀（口径与 api/quote.js 的 inferMarket 一致；北交所不在支持范围）。
+ *
+ * ⚠ 基金代码段必须认第 2 位：15xxxx / 16xxxx / 18xxxx 是**深市**基金（159919、159915），
+ * 5xxxxx 才是沪市基金（510300、588000）。旧实现把 1 开头一律漏过、落到最后抛「无法识别」，
+ * 导致深市 ETF 在 K 线页查不了——2026-12 做国家队 ETF 页时一并修正。
+ */
 export function inferMarket(seccode) {
   const code = String(seccode).trim().toLowerCase();
   if (/^[0-9]{5,6}$/.test(code)) {
     if (code.startsWith('6')) return 'sh';
     if (code.startsWith('0') || code.startsWith('3')) return 'sz';
-    // 4/8/9 开头为北交所代码，本页面不提供支持，交由下方统一报错
+    if (code.startsWith('15') || code.startsWith('16') || code.startsWith('18')) return 'sz'; // 深市基金 / ETF / LOF
+    if (code.startsWith('5')) return 'sh'; // 沪市基金 / ETF（510300、588000）
+    // 其余 4/8/9 开头为北交所代码，本页面不提供支持，交由下方统一报错
   }
   const explicit = code.match(/^(sh|sz|hk|us)/);
   if (explicit) return explicit[0];

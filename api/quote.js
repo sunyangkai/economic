@@ -34,14 +34,28 @@
  * }
  */
 
-/** 依据证券代码推断市场前缀（A 股：6 开头沪市、0/3 开头深市、4/8/9 开头北交所；其余按显式前缀） */
+/**
+ * 依据证券代码推断市场前缀。
+ *
+ * A 股：6 开头沪市；0/3 开头深市；4/8 开头北交所（43/83/87/88）。
+ * 1 开头的 6 位代码要看第 2 位——
+ *   - 沪市基金 / ETF：5xxxxx（如 510300、588000），另有 110/113 可转债；
+ *   - 深市基金 / ETF / LOF：15xxxx / 16xxxx / 18xxxx（如 159919、159915）。
+ * 9 开头有两种：900xxx 是沪市 B 股，920xxx 是北交所（2024 年启用的新代码段）。
+ *
+ * 旧实现把所有非 6/0/3/4/8/9 的代码一律当沪市，导致 159xxx 被拼成 sh159919、
+ * 行情接口返回空——深市 ETF 全部取不到价，这是国家队 ETF 页踩到的坑。
+ */
 export function inferMarket(seccode) {
   const code = String(seccode).toLowerCase();
   if (/^[0-9]{5,6}$/.test(code)) {
     if (code.startsWith('6')) return 'sh';
     if (code.startsWith('0') || code.startsWith('3')) return 'sz';
-    if (code.startsWith('4') || code.startsWith('8') || code.startsWith('9')) return 'bj';
-    return 'sh';
+    if (code.startsWith('4') || code.startsWith('8')) return 'bj';
+    if (code.startsWith('900')) return 'sh'; // 沪市 B 股
+    if (code.startsWith('92')) return 'bj'; // 北交所新代码段（920xxx）
+    if (code.startsWith('15') || code.startsWith('16') || code.startsWith('18')) return 'sz'; // 深市基金 / ETF / LOF
+    return 'sh'; // 5xxxxx 沪市基金、11xxxx 可转债等
   }
   if (code.startsWith('sh') || code.startsWith('sz') || code.startsWith('bj')) return code.slice(0, 2);
   if (code.startsWith('hk')) return 'hk';
