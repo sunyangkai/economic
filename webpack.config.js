@@ -54,9 +54,46 @@ export default (env = {}, argv = {}) => {
       host: '127.0.0.1',
       hot: true,
       open: false,
-      // 取数走腾讯行情，实测响应头带 access-control-allow-origin: *，
-      // 浏览器可直连，因此无需配置 proxy；若将来改用东财接口（无 CORS 头），
-      // 在此处按 /api 前缀转发即可。
+      // 行情（K 线 / 分时）走腾讯，响应头带 access-control-allow-origin: *，浏览器可直连。
+      // 国家队 ETF 页（#/etf）的两类份额数据都没有 CORS，必须走代理并由代理补 Referer：
+      //   /sina-fund → 新浪 hq.sinajs.cn（当前总份额，一次批量 14 只；缺 Referer 直接 403）
+      //   /em-fund   → 天天基金 fundf10（报告期份额历史；缺 Referer 返回 404）
+      //   /sse-query → 上交所 query.sse.com.cn（逐日 ETF 规模快照，可指定历史日期）
+      proxy: [
+        // 当前总份额（一次批量拿 14 只）：新浪基金信息 _i，需 Referer，缺了直接 403
+        {
+          context: ['/sina-fund'],
+          target: 'https://hq.sinajs.cn',
+          changeOrigin: true,
+          pathRewrite: { '^/sina-fund': '' },
+          headers: { Referer: 'https://finance.sina.com.cn/' },
+          onProxyReq: (proxyReq) => {
+            proxyReq.setHeader('Referer', 'https://finance.sina.com.cn/');
+          },
+        },
+        // 逐日份额（9/30 以来）：上交所 ETF 规模按日快照，无 CORS，需 Referer
+        {
+          context: ['/sse-query'],
+          target: 'http://query.sse.com.cn',
+          changeOrigin: true,
+          pathRewrite: { '^/sse-query': '' },
+          headers: { Referer: 'http://www.sse.com.cn/' },
+          onProxyReq: (proxyReq) => {
+            proxyReq.setHeader('Referer', 'http://www.sse.com.cn/');
+          },
+        },
+        // 报告期份额历史（季度口径，用于环比与走势）：东财基金档案，缺 Referer 返回 404
+        {
+          context: ['/em-fund'],
+          target: 'https://fundf10.eastmoney.com',
+          changeOrigin: true,
+          pathRewrite: { '^/em-fund': '' },
+          headers: { Referer: 'https://fundf10.eastmoney.com/' },
+          onProxyReq: (proxyReq) => {
+            proxyReq.setHeader('Referer', 'https://fundf10.eastmoney.com/');
+          },
+        },
+      ],
     },
     devtool: isProd ? false : 'eval-cheap-module-source-map',
     // ECharts（按需引入后）+ React 的单包体积约 800KB，属该技术栈的合理量级；

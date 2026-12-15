@@ -879,6 +879,218 @@ body {
   .panel-hint { display: none; }
 }
 
+/* ── 国家队 ETF 持仓页（#/etf） ───────────────────────────────────── */
+
+.etf-table th.is-sortable { cursor: pointer; user-select: none; }
+.etf-table th.is-sortable:hover { color: var(--c-text-2); }
+.etf-table .sort-arrow { color: var(--c-accent); font-size: 10px; }
+
+.etf-name { font-weight: 500; }
+.etf-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--c-text-3);
+}
+.etf-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.etf-index { color: var(--c-text-2); }
+.etf-muted { color: var(--c-text-3); font-size: 11px; }
+
+.panel-table td.up { color: var(--c-up); }
+.panel-table td.down { color: var(--c-down); }
+/* 宣纸主题：整行淡红底会把表格压得发灰，改为左侧朱砂提示线 */
+.panel-table tbody tr.is-warn { background: transparent; }
+.panel-table tbody tr.is-warn td:first-child { box-shadow: inset 3px 0 0 var(--c-up); }
+.panel-table td.col-signal { text-align: left; }
+
+/* 份额透视表：列多，字号收一档，日期列固定 */
+.pivot-table { font-size: 12px; }
+.pivot-table th,
+.pivot-table td { padding: 5px 8px; }
+.pivot-table .col-date { text-align: left; white-space: nowrap; }
+.pivot-table .col-etf { min-width: 62px; }
+.pivot-table .col-total { font-weight: 600; }
+.pivot-table tbody tr:hover td { background: color-mix(in srgb, var(--c-accent) 7%, transparent); }
+
+.share-canvas { width: 100%; height: 340px; }
+
+/* 份额透视：样本不全的期数整行压暗，合计留白 —— 提示「这期不能横比」 */
+.pivot-table tbody tr.is-partial td { opacity: .55; }
+.pivot-table tbody tr.is-partial td.col-total { opacity: .35; }
+
+/* 路由懒加载的占位（区别于页面内的取数 loading） */
+.page-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+/* ── 9/30 以来份额变化（#/etf） ─────────────────────────────────── */
+
+.since-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+}
+.since-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.since-num {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+.since-arrow { color: var(--c-text-3); }
+.since-unit { color: var(--c-text-3); font-size: 12px; margin-left: 2px; }
+.since-delta {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+.since-delta.up { color: var(--c-up); background: color-mix(in srgb, var(--c-up) 10%, transparent); }
+.since-delta.down { color: var(--c-down); background: color-mix(in srgb, var(--c-down) 10%, transparent); }
+.since-note { font-size: 11px; color: var(--c-text-3); }
+
+.since-canvas { width: 100%; height: 420px; }
+
+/* 份额透视：首行「今日（实时）」—— 与历史报告期区分开 */
+.pivot-table tbody tr.is-live td {
+  background: color-mix(in srgb, var(--c-gold) 7%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-gold) 30%, transparent);
+}
+.pivot-table tbody tr.is-live td.col-date { font-weight: 600; color: var(--c-gold); }
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--c-gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-gold) 18%, transparent);
+  vertical-align: middle;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+.pivot-live-label { color: var(--c-gold); font-weight: 600; }
+
+/* ── 分品种变化（#/etf）────────────────────────────────────────── */
+
+.group-grid {
+  display: grid;
+  /* 两列为主：14 只样本分 7 个品种，单列成组的小卡片（上证50 / 创业板指 / 上证180 / 180金融）
+     会与多只成组的卡片同宽，所以固定两列并用 span 让单只组各占一列，视觉更整齐 */
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px 8px;
+  background: var(--c-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.group-count {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--c-text-3);
+  background: var(--c-chip-bg);
+  border-radius: 4px;
+}
+.group-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.group-num { font-variant-numeric: tabular-nums; color: var(--c-text); }
+.since-delta.small { padding: 1px 6px; font-size: 12px; }
+
+.group-canvas { width: 100%; }
+
+.group-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.group-table th {
+  padding: 4px 6px;
+  font-weight: 400;
+  color: var(--c-text-3);
+  text-align: right;
+  border-bottom: 1px solid var(--c-border);
+}
+.group-table th:first-child { text-align: left; }
+.group-table td {
+  padding: 4px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+  border-bottom: 1px solid var(--c-hairline);
+  white-space: nowrap;
+}
+.group-table tbody tr:last-child td { border-bottom: none; }
+.group-table td.up { color: var(--c-up); }
+.group-table td.down { color: var(--c-down); }
+.group-table td.group-etf {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: left;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.group-table .etf-name { font-weight: 500; }
+.group-table .etf-code { color: var(--c-text-3); font-size: 10px; }
+
+@media (max-width: 960px) {
+  .group-grid { grid-template-columns: 1fr; }
+}
+
+/* 分品种：纵轴刻度切换（对数 / 线性），放在区块标题右侧 */
+.group-axis-toggle { margin-left: auto; }
+.group-axis-toggle .seg { padding: 3px 10px; font-size: 11px; }
+
 /* ═══════════════════════════════════════════════════════════════
    宣纸（Folio）组件细节 —— 2026-12-15 主题改造
    色板见 :root；本节只管「纸面排版」的质感（衬线标题、细线表格、朱砂点睛）
