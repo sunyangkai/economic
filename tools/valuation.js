@@ -187,8 +187,8 @@ export function calculateValuation({ company = {}, macro = {} } = {}) {
   const np = buildProfitPath({ growthForecasts, gInfinity, transitionYears, np0 });
   const ePath = buildExpansionSpend({ company, np, N, capitalShare });
 
-  // 扩张期：逐年可分配利润 DP_t = NP_t − (E_t − P_t)，P_t = min(E_t, C_t)
-  // F 与 E 同用 q 折算，否则只折 E 不折 F 会高估（§5.2 硬约束④）
+  // 扩张期：逐年可分配利润 DP_t = NP_t − (E_t − P_t)，P_t = min(max(E_t,0), C_{t-1})
+  // C_0 = F×q、C_t = C_{t-1} − P_t；F 与 E 同用 q 折算，否则只折 E 不折 F 会高估（§5.2 硬约束④）
   const cashPath = [availableFunds * capitalShare];
   const dpPath = [];
   let pvExpansion = 0;

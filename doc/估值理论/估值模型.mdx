@@ -5,7 +5,7 @@
 | 公司类型 | 适用 | 说明 / 改用 |
 | --- | :---: | --- |
 | 成长型、成熟型**非周期**公司 | ✅ | 利润稳定为正、capex 可规划、ROIC 可估计 |
-| **周期股** | ❌ | `doc/估值理论/周期股估值.md`（本模型照用，但 $NP_{adj,0}$ 换正常化利润） |
+| **周期股** | ❌ | `doc/估值理论/周期股估值.md`（改用周期股独立方法，不套用本模型） |
 | **银行** | ❌ | `doc/估值理论/银行估值.md` |
 | **保险、综合金融集团** | ❌ | `doc/估值理论/保险公司估值.md` |
 | **亏损公司** | ❌ | 利润为负，PE 无分母；扩张靠外部融资，本模型不建模摊薄 |
@@ -18,9 +18,9 @@
 
 一句话：**值多少 = 往后能匀出的现金，按统一折现率折回今天**。三步算完。
 
-**第一步，定利润。** 取可持续的 $NP_{adj}$ 做基期；前 3 年按 $g_1,g_2,g_3$，第 4—10 年线性衰减至 $g_\infty$。这是全模型最主观的一段。
+**第一步，定利润。** 取可持续的 $NP_{adj}$ 做基期；前 3 年按 $g_1,g_2,g_3$，第 4—10 年线性向 $g_\infty$ 收敛，第 11 年起取 $g_\infty$。这是全模型最主观的一段。
 
-**第二步，扣掉为增长要垫的资本。** 每年扩张性支出 $E_t$（合并口径 × 权益份额 $q$）从利润里扣，但**先由账上现金垫**：$P_t=\min(E_t,C_t)$，垫不完的部分才动当年利润，$DP_t=NP_{adj,t}-(E_t-P_t)$。现金的价值就到此为止——它只值"垫付"这一件事。
+**第二步，扣掉为增长要垫的资本。** 每年扩张性支出 $E_t$（合并口径 × 权益份额 $q$）从利润里扣，但**先由账上现金垫**（只垫正支出，垫付部分记作 $P_t$），垫不完的才动当年利润：$DP_t=NP_{adj,t}-(E_t-P_t)$。现金的价值就到此为止——它只值"垫付"这一件事。
 
 **第三步，折现与永续。** 前 10 年 $DP_t$ 逐年折现；第 11 年起不再逐年排，改用 $\theta_x=1-g_\infty/ROIC_{own}$ 把"每挣一元要留多少在店里"压成一个固定比例，终值 $\dfrac{NP_{adj,N+1}\theta_x}{R-g_\infty}$ 再折回：
 
@@ -60,25 +60,21 @@ $$
 
 $$
 \begin{cases}
-V_0 = \displaystyle \sum_{t=1}^{N}\frac{DP_t}{(1+R)^t} + \frac{DP_{N+1}}{(R-g_{\infty})(1+R)^N}
-\\[1.2em]
-DP_t = NP_{adj,t} - (E_t - P_t), \qquad t = 1 \dots N
+V_0 = \displaystyle\sum_{t=1}^{N}\frac{DP_t}{(1+R)^t}+\frac{DP_{N+1}}{(R-g_{\infty})(1+R)^N}
 \\[0.8em]
-E_t = \left[(\text{Capex}_t - MC_t) + \Delta WC_t\right]\times q,\qquad MC_t \equiv DA_t
+DP_t = NP_{adj,t} - (E_t - P_t),\qquad t=1,\dots,N
 \\[0.8em]
-P_t = \min(\max(E_t,0),\ C_t),\qquad C_0 = F \times q,\qquad C_{t+1} = C_t - P_t
+E_t = q\left[(\text{Capex}_t - DA_t) + \Delta WC_t\right]
 \\[0.8em]
-DP_{N+1} = NP_{adj,N+1} \times \theta_x
+P_t = \min(\max(E_t,0),\,C_{t-1}),\qquad C_t = C_{t-1} - P_t,\qquad C_0 = qF
 \\[0.8em]
-\theta_x = 1 - \displaystyle\frac{g_{\infty}}{ROIC_{own}},\qquad IC_{own} = (IC - D)\times q,\qquad ROIC_{own} = \frac{NP_{adj}}{IC_{own}}
+DP_{N+1} = NP_{adj,N+1}\,\theta_x,\qquad NP_{adj,N+1} = NP_{adj,N}(1+g_\infty)
 \\[0.8em]
-R = r_f + ERP,\qquad ERP = 6.8\%
-\\[0.8em]
-g_{\infty} = \displaystyle \frac{0.35m}{1+0.35m}\times 0.04
+\theta_x = 1-\frac{g_{\infty}}{ROIC_{own}},\qquad ROIC_{own} = \frac{NP_{adj}}{(IC-D)q}
 \end{cases}
 $$
 
-其中 $P_t$ 由存量现金 $F$ 垫付扩张支出，剩余部分才从利润里扣。
+其中 $C_t$ 为第 $t$ 年末现金余额；$P_t$ 由存量现金 $F$ 垫付扩张支出，剩余部分才从利润里扣。$E_t<0$ 时 $P_t=0$，该额直接加回 $DP_t$。$NP_{adj,t}$ 的增速路径见 §5.1，$R$、$g_\infty$ 见 §5.4、§5.5。
 
 ### 4.1 符号与取数
 
@@ -103,10 +99,10 @@ $$
 
 ### 5.1 利润路径
 
-$a=[g_1,g_2,g_3]$ 为三年归母增速；此后线性衰减到 $g_\infty$：
+$g_1,g_2,g_3$ 为三年归母增速；第 4—10 年线性向 $g_\infty$ 收敛（第 11 年起取 $g_\infty$）：
 
 $$
-g_t = g_3 + \frac{t-3}{8}(g_\infty - g_3),\qquad t = 4 \dots 10
+g_t = g_3 + \frac{t-3}{8}(g_\infty - g_3),\qquad t = 4,\dots,10
 $$
 
 - 增速用**归母**口径，与 $DP$ 的分子一致。
@@ -121,11 +117,11 @@ $$
 | 年 | g | 利润 | Capex | DA | 扩张性 capex | ΔWC | E | 期初 C | P | DP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 
-1. **利润**：$NP_t$ 由增速路径滚出，不手填
+1. **利润**：$NP_{adj,t}$ 由增速路径滚出，不手填
 2. **三列原始输入**：Capex、DA、ΔWC
 3. **算 E**：$[(\text{Capex} - DA) + \Delta WC]\times q$
-4. **递推现金**：$P=\min(E,\ \text{期初}C)$；期末 $C$ = 期初 $C - P$ = 下一行期初 C
-5. **算 DP**：$NP - (E - P)$
+4. **递推现金**：$P=\min(\max(E,0),\ \text{期初}C)$；期末 $C$ = 期初 $C - P$ = 下一行期初 C
+5. **算 DP**：$NP_{adj} - (E - P)$
 
 **四条硬约束**：
 
@@ -147,10 +143,10 @@ $$
 ### 5.3 永续期：$\theta_x$
 
 $$
-DP_{N+1} = NP_{adj,N+1} \times \theta_x = NP_{adj,N+1} - g_\infty \times IC_{own}
+DP_{N+1} = NP_{adj,N+1} \times \theta_x = NP_{adj,N+1} - g_\infty \times IC_{own,N+1}
 $$
 
-两式等价；**减法式更不容易用错口径**，比率式只用于横向比较。
+两式等价（$IC_{own,N+1}$ 取永续期首年、与 $NP_{adj,N+1}$ 同年）；**减法式更不容易用错口径**，比率式只用于横向比较。
 
 #### 5.3.1 $ROIC_{own}$ 计算
 
@@ -158,7 +154,7 @@ $$
 IC_{own} = (IC - D)\times q \;\rightarrow\; ROIC_{own} = \frac{NP_{adj}}{IC_{own}}
 $$
 
-**顺序不能反**：先减 $D$，再乘 $q$。$D$ 不属于任何股东，不参与"归母 / 少数"的划分。
+**顺序不能反**：先减 $D$，再乘 $q$。$D$ 不属于任何股东，不参与"归母 / 少数"的划分；$NP_{adj}$、$IC$、$D$ 取同一稳态年份。
 
 > 报告披露：稳态 ROIC 一栏**并列两个数**（报表 ROIC 供横向比较、$ROIC_{own}$ 供算 θ），并写明 $p$、$q$、$d$ 三个数以便复算。
 > 反向核对：$ROIC_{own} = ROIC_{\text{报表}}\times\dfrac{p}{q(1-d)}$，$d = D/IC$。
@@ -181,7 +177,7 @@ $$
 
 <Note type="warn">
 
-**必做的勾稽校验**：非经营资产 50 + $(IC-D)$ 750 = 所有者权益合计 800。不成立即取错项（左 &lt; 右：有资本没进 $IC$，如长期股权投资、商誉、使用权资产；左 > 右：把负债误当资本，如应付债券、租赁负债漏计 $D$）。另单独验：$IC_{own}$ 不得比 $(IC-D)\times q$ 多出 $D(1-q)$——那是写成了 $IC - D\times q$。
+**必做的勾稽校验**：非经营资产 50 + $(IC-D)$ 750 = 所有者权益合计 800。不成立即取错项（左 &lt; 右：有资本没进 $IC$，如长期股权投资、商誉、使用权资产；左 > 右：把负债误当资本，如应付债券、租赁负债漏计 $D$）。另单独验：$IC_{own}$ 不得比 $(IC-D)\times q$ 多出 $IC(1-q)$——那是写成了 $IC - D\times q$。
 
 </Note>
 
@@ -286,7 +282,7 @@ $$
 | `company.transitionYears` | | 默认 7，研报基准不改 |
 | `macro.rf / nominalGdpGrowth / equityRiskPremium` | | 默认 0.0165 / 4 / 0.068 |
 
-**三种给 $E_t$ 的方式**（按常用程度）：`capex+da+deltaWc` → `expansionSpend` → `roic` 兜底（$E_t=\Delta NP_t/ROIC_{own}$）。数组长度必须等于 $N$。
+**三种给 $E_t$ 的方式**（按常用程度）：`capex+da+deltaWc` → `expansionSpend` → `roic` 兜底（$E_t=\Delta NP_{adj,t}/ROIC_{own}$）。数组长度必须等于 $N$。
 
 **程序不负责**从报表算 $ROIC_{own}$、capex 规划、$F$——这些由分析者输入。
 
@@ -294,8 +290,8 @@ $$
 
 ```
 生成利润路径 → 逐年算 E_t（×q）→ 现金垫付 P_t（F×q 起算）
-→ DP_t = NP_t − (E_t − P_t) → 折现前 10 年
-→ 终值 = NP_11 × θₓ / (R − g∞) / (1+R)^10
+→ DP_t = NP_adj,t − (E_t − P_t) → 折现前 10 年
+→ 终值 = NP_adj,11 × θₓ / (R − g∞) / (1+R)^10
 ```
 
 **调用示例**：
