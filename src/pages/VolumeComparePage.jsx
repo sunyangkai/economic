@@ -3,7 +3,7 @@ import IndexVolumePanel from '../components/IndexVolumePanel.jsx';
 import VolumeTrendChart from '../components/VolumeTrendChart.jsx';
 import { getIndexTrendsBatch, INDEX_OPTIONS, PANEL_INDEX_KEYS } from '../../api/trends.js';
 import { compareIntradayVolumes, describePace, summarizeMultiIndex } from '../../tools/volumeCompare.js';
-import { fmtPct, trendColor } from '../utils/format.js';
+import { fmtPct } from '../utils/format.js';
 
 const STORAGE_KEY = 'volume-page:index';
 /** 拉 3 日是"今日未开盘 / 早盘刚开盘"时仍能凑出两个完整交易日 */
@@ -260,7 +260,7 @@ export default function VolumeComparePage({ indexKey: routeIndex }) {
       {paceText && (
         <div className={`pace-banner ${stat?.diffPct >= 0 ? 'up' : 'down'}`}>
           <b>{summary.lastTime}</b> 时，今日{isVolume ? '成交量' : '成交额'}
-          <b style={{ color: trendColor(stat?.diffPct) }}>{paceText}</b>
+          <b className={`${stat?.diffPct > 0 ? 'up' : stat?.diffPct < 0 ? 'down' : ''}`}>{paceText}</b>
           ；按前一日节奏外推全天
           <b>{isVolume ? fmtVolHand(stat?.pace) : fmtAmtYuan(stat?.pace)}</b>
           {stat?.paceDiffPct != null && `（${fmtPct(stat.paceDiffPct)}）`}

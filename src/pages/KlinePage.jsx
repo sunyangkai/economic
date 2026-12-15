@@ -6,7 +6,7 @@ import { getKline, PERIODS, ADJUSTS, supportsAdjust, displayCode, getPeriod } fr
 import { getIntradayTrend } from '../../api/trends.js';
 import { compareIntradayVolumes } from '../../tools/volumeCompare.js';
 import { normalizeDailyOHLC, normalizeIntradayOverlay } from '../../tools/overlay.js';
-import { fmtPrice, fmtPct, fmtVolume, fmtAmount, trendColor, normalizeInput } from '../utils/format.js';
+import { fmtPrice, fmtPct, fmtVolume, fmtAmount, normalizeInput } from '../utils/format.js';
 
 const MA_OPTIONS = [5, 10, 20, 30, 60];
 /**
@@ -14,10 +14,10 @@ const MA_OPTIONS = [5, 10, 20, 30, 60];
  * 归一化后画在主图 / 分时图上，口径见 tools/overlay.js。
  */
 const OVERLAY_OPTIONS = [
-  { key: 'hs300', label: '沪深300', code: 'sh000300', color: '#f5a623' },
-  { key: 'cyb50', label: '创业板50', code: 'sz399673', color: '#5b9bf8' },
-  { key: 'kc50', label: '科创50', code: 'sh000688', color: '#c07ff0' },
-  { key: 'sz50', label: '上证50', code: 'sh000016', color: '#38b2ac' },
+  { key: 'hs300', label: '沪深300', code: 'sh000300', color: '#b07d2b' },
+  { key: 'cyb50', label: '创业板50', code: 'sz399673', color: '#2f6f9f' },
+  { key: 'kc50', label: '科创50', code: 'sh000688', color: '#7a4fa8' },
+  { key: 'sz50', label: '上证50', code: 'sh000016', color: '#1f7a74' },
 ];
 
 /**
@@ -601,10 +601,10 @@ export default function App() {
       {quote && (
         <div className="quote-bar">
           <span className="quote-name">{quote.name}</span>
-          <span className="quote-price" style={{ color: trendColor(quote.change) }}>
+          <span className={`quote-price ${quote.change >= 0 ? 'up' : 'down'}`}>
             {fmtPrice(quote.price)}
           </span>
-          <span style={{ color: trendColor(quote.change) }}>
+          <span className={quote.change >= 0 ? 'up' : 'down'}>
             {quote.change > 0 ? '+' : ''}{fmtPrice(quote.change)}　{fmtPct(quote.changePct)}
           </span>
           <span className="quote-item">今开 <b>{fmtPrice(quote.open)}</b></span>

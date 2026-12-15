@@ -27,20 +27,10 @@ echarts.use([
 ]);
 import { sma } from '../utils/indicator.js';
 import { fmtVolume } from '../utils/format.js';
+import { chartColors } from '../utils/chartTheme.js';
 
-/* A 股配色惯例：涨红、跌绿 */
-const UP = '#ef5350';
-const UP_BORDER = '#ff8a86';
-const DOWN = '#1fc08f';
-const DOWN_BORDER = '#5ce0b8';
-
-const MA_CONFIG = [
-  { n: 5, color: '#f5a623' },
-  { n: 10, color: '#5b9bf8' },
-  { n: 20, color: '#c07ff0' },
-  { n: 30, color: '#2fd0d0' },
-  { n: 60, color: '#b08968' },
-];
+/* A 股配色惯例：涨红、跌绿（颜色由 chartColors() 从 CSS 变量读取） */
+const MA_PERIODS = [5, 10, 20, 30, 60];
 
 /** 网格左右留白（px）：坐标轴与绘制区共用，平移灵敏度按绘制区宽度折算 */
 const GRID_LEFT = 62;
@@ -168,6 +158,13 @@ export default function KlineChart({
     const chart = chartRef.current;
     if (!chart || !candles || candles.length === 0) return;
 
+    const C = chartColors();
+    const UP = C.up;
+    const DOWN = C.down;
+    const UP_BORDER = C.upStrong;
+    const DOWN_BORDER = C.downStrong;
+    const MA_CONFIG = MA_PERIODS.map((n, i) => ({ n, color: C.ma[i] }));
+
     const dates = candles.map((c) => c.date);
     const ohlc = candles.map((c) => [c.open, c.close, c.low, c.high]);
     const closes = candles.map((c) => c.close);
@@ -198,9 +195,9 @@ export default function KlineChart({
     ];
 
     const axisBase = {
-      axisLine: { lineStyle: { color: '#2f3742' } },
-      axisLabel: { color: '#8b93a1', fontSize: 11 },
-      splitLine: { show: true, lineStyle: { color: '#232a34' } },
+      axisLine: { lineStyle: { color: C.axis } },
+      axisLabel: { color: C.axisText, fontSize: 11 },
+      splitLine: { show: true, lineStyle: { color: C.grid } },
     };
 
     const xAxes = grids.map((_, i) => ({
@@ -296,7 +293,7 @@ export default function KlineChart({
       z: 1,                  // 垫在实柱下面
       itemStyle: {
         color: 'transparent',
-        borderColor: '#c9a227',
+        borderColor: C.gold,
         borderWidth: 1.2,
         borderType: 'dashed',
         opacity: 0.95,
@@ -311,7 +308,7 @@ export default function KlineChart({
       if (!c) return '';
       const prev = idx > 0 ? candles[idx - 1].close : null;
       const chg = prev ? ((c.close - prev) / prev) * 100 : null;
-      const chgColor = chg == null ? '#8b93a1' : chg >= 0 ? UP : DOWN;
+      const chgColor = chg == null ? C.axisText : chg >= 0 ? UP : DOWN;
       const maLines = maSeries
         .map((s) => {
           const v = s.data[idx];
@@ -340,14 +337,14 @@ export default function KlineChart({
             const firstOv = overlaySeries.data.find((v) => v != null);
             const firstClose = Array.isArray(firstOv) ? firstOv[1] : firstOv;
             const ovPct = firstClose ? ((ovClose - firstClose) / firstClose) * 100 : null;
-            return `<div style="border-top:1px solid #2b323d;margin-top:4px;padding-top:4px">
+            return `<div style="border-top:1px solid ${C.axis};margin-top:4px;padding-top:4px">
               <div style="display:flex;justify-content:space-between;gap:16px">
                 <span style="color:${overlaySeries.itemStyle.borderColor}">${overlaySeries.name}</span>
                 <span style="color:${overlaySeries.itemStyle.borderColor}">${ovPct == null ? '—' : `${ovPct >= 0 ? '+' : ''}${ovPct.toFixed(2)}%`}</span>
               </div>
             </div>`;
           })() : ''}
-          ${maLines ? `<div style="border-top:1px solid #2b323d;margin-top:4px;padding-top:4px">${maLines}</div>` : ''}
+          ${maLines ? `<div style="border-top:1px solid ${C.axis};margin-top:4px;padding-top:4px">${maLines}</div>` : ''}
         </div>`;
     };
 
@@ -366,32 +363,32 @@ export default function KlineChart({
         subtext: periodLabel,
         left: 8,
         top: 2,
-        textStyle: { fontSize: 15, fontWeight: 600, color: '#e6e9ef' },
-        subtextStyle: { fontSize: 11, color: '#7d8797' },
+        textStyle: { fontSize: 15, fontWeight: 600, color: C.text },
+        subtextStyle: { fontSize: 11, color: C.text3 },
       },
       legend: {
         top: 6,
         left: 'center',
         itemWidth: 14,
         itemHeight: 8,
-        textStyle: { fontSize: 11, color: '#8b93a1' },
+        textStyle: { fontSize: 11, color: C.axisText },
         data: [...maNames, ...(overlaySeries ? [overlay.name] : []), '成交量', ...(hasVirtual ? ['虚拟成交量'] : [])],
         selected: { 成交量: true, ...(hasVirtual ? { 虚拟成交量: true } : {}) },
       },
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross', crossStyle: { color: '#5c6572' } },
-        backgroundColor: 'rgba(22,27,34,0.96)',
-        borderColor: '#2b323d',
+        axisPointer: { type: 'cross', crossStyle: { color: C.prev } },
+        backgroundColor: C.tooltipBg,
+        borderColor: C.tooltipBorder,
         borderWidth: 1,
         padding: 8,
-        textStyle: { color: '#e6e9ef' },
+        textStyle: { color: C.text },
         formatter: (params) => {
           const p = Array.isArray(params) ? params[0] : params;
           return tooltipRows(p.dataIndex);
         },
       },
-      axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: '#3a4351' } },
+      axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: C.axis } },
       grid: grids,
       xAxis: xAxes,
       yAxis: yAxes,
@@ -420,15 +417,15 @@ export default function KlineChart({
           height: 18,
           start: zoomStart,
           end: 100,
-          borderColor: '#2b323d',
-          backgroundColor: '#1b212a',
+          borderColor: C.tooltipBorder,
+          backgroundColor: C.card || C.tooltipBg,
           dataBackground: {
-            lineStyle: { color: '#3a4351' },
-            areaStyle: { color: '#2a323d' },
+            lineStyle: { color: C.axis },
+            areaStyle: { color: C.grid },
           },
-          fillerColor: 'rgba(76,141,255,0.18)',
-          handleStyle: { color: '#4c8dff' },
-          textStyle: { fontSize: 10, color: '#8b93a1' },
+          fillerColor: C.soft,
+          handleStyle: { color: C.accent },
+          textStyle: { fontSize: 10, color: C.axisText },
         },
       ],
       series: [
@@ -454,7 +451,7 @@ export default function KlineChart({
           // 主图极值标注（ECharts 官方 K 线示例同款写法）
           markPoint: {
             symbolSize: 42,
-            label: { fontSize: 10, color: '#fff' },
+            label: { fontSize: 10, color: C.onAccent },
             data: [
               { name: '最高', type: 'max', valueDim: 'highest', itemStyle: { color: UP } },
               { name: '最低', type: 'min', valueDim: 'lowest', itemStyle: { color: DOWN } },

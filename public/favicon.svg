@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- 数据站台：深底卡片 + 立在基座上的数据柱（柱子=数据，横线=站台），配色沿用页面 accent 蓝 -->
-  <rect width="32" height="32" rx="6" fill="#161b22"/>
-  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="5.5" fill="none" stroke="#3a4351" stroke-width="1.5"/>
+  <!-- 数据站台：宣纸底 + 朱砂数据柱（柱子=数据，横线=站台），配色沿用页面「宣纸」主题 -->
+  <rect width="32" height="32" rx="6" fill="#fbf8f2"/>
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="5.5" fill="none" stroke="#a3321f" stroke-opacity=".28" stroke-width="1.5"/>
   <g>
-    <rect x="7.5" y="16.5" width="4.5" height="7.5" rx="1" fill="#3f6fbf"/>
-    <rect x="13.75" y="12" width="4.5" height="12" rx="1" fill="#4c8dff"/>
-    <rect x="20" y="8" width="4.5" height="16" rx="1" fill="#6ba0ff"/>
+    <rect x="7.5" y="16.5" width="4.5" height="7.5" rx="1" fill="#d9b3a6"/>
+    <rect x="13.75" y="12" width="4.5" height="12" rx="1" fill="#c9796a"/>
+    <rect x="20" y="8" width="4.5" height="16" rx="1" fill="#a3321f"/>
   </g>
   <!-- 站台 -->
-  <path d="M6 26h20" stroke="#8b93a1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M6 26h20" stroke="#60594c" stroke-width="2" stroke-linecap="round"/>
 </svg>

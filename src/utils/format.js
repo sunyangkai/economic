@@ -25,12 +25,12 @@ export function fmtAmount(v) {
   return `${n.toFixed(2)}万元`;
 }
 
-/** 涨跌色：A 股惯例 —— 涨红、跌绿、平灰（深色主题配色，与 KlineChart 的 UP / DOWN 保持一致） */
+/** 涨跌色：A 股惯例 —— 涨红、跌绿、平灰（颜色走 CSS 变量，随主题变化） */
 export function trendColor(change) {
-  if (change == null || !Number.isFinite(Number(change))) return '#8b93a1';
-  if (Number(change) > 0) return '#ef5350';
-  if (Number(change) < 0) return '#1fc08f';
-  return '#8b93a1';
+  if (change == null || !Number.isFinite(Number(change))) return 'var(--c-text-3)';
+  if (Number(change) > 0) return 'var(--c-up)';
+  if (Number(change) < 0) return 'var(--c-down)';
+  return 'var(--c-text-3)';
 }
 
 /** 代码输入容错：去掉空格、允许 600887 / sh600887 / 600887.SH 等写法 */

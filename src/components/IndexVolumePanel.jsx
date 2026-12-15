@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { fmtPct, trendColor } from '../utils/format.js';
+import { fmtPct } from '../utils/format.js';
 
 /** 成交量（手）→ 万手 / 亿手（与主图 VolumeTrendChart 同一档位，便于对照） */
 function fmtVol(v) {
@@ -158,17 +158,17 @@ export default function IndexVolumePanel({ panel, metric, indexKey, onSelect, lo
                     )}
                   </td>
                   {/* 涨跌幅：今日最新分时价 vs 前一日收盘价；合计行（两市合成）无单一价格，显示 — */}
-                  <td className="col-pct" style={{ color: trendColor(changePct) }}>
+                  <td className={`col-pct ${changePct > 0 ? 'up' : changePct < 0 ? 'down' : ''}`}>
                     {row.aggregate || changePct == null ? '—' : fmtPct(changePct, 2)}
                   </td>
-                  <td className="col-num" style={{ color: trendColor(stat?.diffPct) }}>
+                  <td className={`col-num ${stat?.diffPct > 0 ? 'up' : stat?.diffPct < 0 ? 'down' : ''}`}>
                     {stat?.diffPct == null ? '—' : `${signed(stat.diffPct, (v) => `${v.toFixed(1)}%`)}`}
                   </td>
                   <td className="col-bar">
                     <Bar ratio={stat ? row[barKey] : null} diffPct={stat?.diffPct} />
                   </td>
                   <td className="col-num col-pace">{stat ? fmt(stat.pace) : '—'}</td>
-                  <td className="col-num" style={{ color: trendColor(stat?.paceDiffPct) }}>
+                  <td className={`col-num ${stat?.paceDiffPct > 0 ? 'up' : stat?.paceDiffPct < 0 ? 'down' : ''}`}>
                     {stat?.paceDiffPct == null ? '—' : fmtPct(stat.paceDiffPct, 1)}
                   </td>
                   <td className="col-num muted">

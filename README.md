@@ -13,13 +13,13 @@
 | `src/pages/KlinePage.jsx` | K 线行情页主界面（一行「代码查询 + 快捷/叠加/筛选 三个抽屉」；左 K 线 / 右 分时图分栏；分时图 1.5 秒自动刷新） |
 | `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
 | `src/components/IndexVolumePanel.jsx` | 多指数分时量能面板（一行一个指数同刻横比：涨跌幅、同期量/额、同期差、强弱条、推算全天、占两市；点行切换主图） |
-| `src/components/KlineChart.jsx` | ECharts 图表组件（深色主题：轴 / 网格 / tooltip / 滑块按深底配色）；日线时成交量副图末根叠加**虚拟成交量**虚线柱 |
+| `src/components/KlineChart.jsx` | ECharts 图表组件（配色取自 `chartColors()`：轴 / 网格 / tooltip / 滑块随主题变化）；日线时成交量副图末根叠加**虚拟成交量**虚线柱 |
 | `src/components/IntradayChart.jsx` | 个股 / 指数的当日分时图（价格线 + 均价线 + 昨收/最高/最低三条虚线 + 每分钟量柱），供 K 线页右侧使用 |
 | `src/components/Drawer.jsx` | 通用侧边抽屉（Esc / 遮罩关闭、锁背景滚动、打开后焦点入内），K 线页的「快捷」「筛选」都用它 |
-| `src/components/VolumeTrendChart.jsx` | 量能对比图（上格两日累计曲线 + 下格每分钟量柱，深色主题） |
-| `src/utils/` | `format.js` 数据格式化、`indicator.js` 技术指标（MA / MACD / RSI） |
-| `src/styles.css` | 页面深色主题色板（`color-scheme: dark`，变量集中在 `:root`） |
-| `public/` | `index.html` 模板（内联深色背景 + `theme-color`，避免首屏白闪）、`favicon.svg`（深色图标） |
+| `src/components/VolumeTrendChart.jsx` | 量能对比图（上格两日累计曲线 + 下格每分钟量柱，配色随主题） |
+| `src/utils/` | `format.js` 数据格式化、`indicator.js` 技术指标（MA / MACD / RSI）、`chartTheme.js` 图表主题取色（ECharts 不写死颜色，从 `:root` 的 `--chart-*` / `--c-*` 变量读） |
+| `src/styles.css` | 页面**宣纸（浅色）**主题色板（`color-scheme: light`，变量集中在 `:root`；底部是宣纸组件细则） |
+| `public/` | `index.html` 模板（内联 `#f4efe6` 纸色背景 + `theme-color`，避免首屏闪白）、`favicon.svg`（图标） |
 | `api/kline.js` | K 线数据接口（腾讯行情：日 / 周 / 月线、分钟线、实时快照），浏览器可直连；日线端点主备双主机自动切换（`ifzq` ↔ `web.ifzq`，后者偶发 WAF 501） |
 | `api/trends.js` | 大盘分时接口（**腾讯 web.ifzq day/query**：最近 5 个交易日的逐分钟价 / 量 / 额，含「沪深两市」多指数求和；`getIndexTrendsBatch` 批量取数带并发上限），浏览器可直连 |
 | `tools/volumeCompare.js` | 分时量能对比纯计算（两日对齐、累计曲线、同期差、按昨日节奏外推全天；`summarizeMultiIndex` 汇总多指数面板行） |

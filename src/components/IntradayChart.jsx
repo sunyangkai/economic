@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { chartColors, hexToRgba } from '../utils/chartTheme.js';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
 import {
@@ -24,10 +25,6 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-const ACCENT = '#4c8dff';
-const PREV_LINE = '#8b93a1';
-const UP = '#ef5350';
-const DOWN = '#1fc08f';
 
 /** 成交量/额 → 简短展示 */
 function fmtVol(v) {
@@ -92,6 +89,12 @@ export default function IntradayChart({
       return;
     }
 
+    const C = chartColors();
+    const ACCENT = C.accent;
+    const PREV_LINE = C.prev;
+    const UP = C.up;
+    const DOWN = C.down;
+
     const times = rows.map((p) => p.time);
     const prices = rows.map((p) => p.price);
     const volumes = rows.map((p) => p.volume);
@@ -126,8 +129,8 @@ export default function IntradayChart({
     const tone = base == null || last == null ? ACCENT : last >= base ? UP : DOWN;
 
     const tooltipRow = (label, value, color) => `<div style="display:flex;justify-content:space-between;gap:16px">
-        <span style="color:#8b93a1">${label}</span>
-        <span style="color:${color || '#e6e9ef'}">${value}</span>
+        <span style="color:${C.axisText}">${label}</span>
+        <span style="color:${color || C.text}">${value}</span>
       </div>`;
 
     chart.setOption({
@@ -138,8 +141,8 @@ export default function IntradayChart({
         subtext: subtitle,
         left: 6,
         top: 2,
-        textStyle: { fontSize: 13, fontWeight: 600, color: '#e6e9ef' },
-        subtextStyle: { fontSize: 11, color: '#7d8797' },
+        textStyle: { fontSize: 13, fontWeight: 600, color: C.text },
+        subtextStyle: { fontSize: 11, color: C.text3 },
       },
       /**
        * 盘中三件套：当前涨跌幅 / 今日最高 / 今日最低。
@@ -155,7 +158,7 @@ export default function IntradayChart({
               type: 'text',
               style: {
                 text: `${changePct == null ? '—' : `${changePct > 0 ? '+' : ''}${changePct.toFixed(2)}%`}`,
-                fill: changePct == null ? '#8b93a1' : changePct >= 0 ? UP : DOWN,
+                fill: changePct == null ? C.axisText : changePct >= 0 ? UP : DOWN,
                 font: `600 15px ui-monospace, SFMono-Regular, Menlo, monospace`,
               },
             },
@@ -165,7 +168,7 @@ export default function IntradayChart({
               top: 3,
               style: {
                 text: `高 ${fmtPrice(high)}　低 ${fmtPrice(low)}`,
-                fill: '#8b93a1',
+                fill: C.axisText,
                 font: '11px ui-monospace, SFMono-Regular, Menlo, monospace',
               },
             },
@@ -181,11 +184,11 @@ export default function IntradayChart({
         gridIndex: i,
         data: times,
         boundaryGap: false,
-        axisLine: { lineStyle: { color: '#2f3742' } },
+        axisLine: { lineStyle: { color: C.axis } },
         axisTick: { show: false },
         splitLine: { show: false },
         axisLabel: {
-          color: '#8b93a1',
+          color: C.axisText,
           fontSize: 10,
           interval: (idx, value) => AXIS_TICKS.includes(value),
           hideOverlap: true,
@@ -202,8 +205,8 @@ export default function IntradayChart({
           position: 'right',
           axisLine: { show: false },
           axisTick: { show: false },
-          axisLabel: { color: '#8b93a1', fontSize: 10, formatter: (v) => v.toFixed(2) },
-          splitLine: { lineStyle: { color: '#232a34' } },
+          axisLabel: { color: C.axisText, fontSize: 10, formatter: (v) => v.toFixed(2) },
+          splitLine: { lineStyle: { color: C.grid } },
         },
         {
           type: 'value',
@@ -217,28 +220,28 @@ export default function IntradayChart({
       ],
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross', crossStyle: { color: '#5c6572' }, lineStyle: { color: '#3a4351' } },
-        backgroundColor: 'rgba(22,27,34,0.96)',
-        borderColor: '#2b323d',
+        axisPointer: { type: 'cross', crossStyle: { color: C.prev }, lineStyle: { color: C.axis } },
+        backgroundColor: C.tooltipBg,
+        borderColor: C.tooltipBorder,
         borderWidth: 1,
         padding: 8,
-        textStyle: { color: '#e6e9ef' },
+        textStyle: { color: C.text },
         formatter: (params) => {
           const idx = (Array.isArray(params) ? params[0] : params)?.dataIndex ?? 0;
           const p = rows[idx];
           if (!p) return '';
           const pct = base ? ((p.price - base) / base) * 100 : null;
-          const dirColor = pct == null ? '#8b93a1' : pct >= 0 ? UP : DOWN;
+          const dirColor = pct == null ? C.axisText : pct >= 0 ? UP : DOWN;
           return `<div style="min-width:170px;font-size:12px;line-height:1.7">
             <div style="font-weight:600;margin-bottom:3px">${p.time}</div>
             ${tooltipRow('价格', fmtPrice(p.price), dirColor)}
             ${tooltipRow('涨跌幅', pct == null ? '—' : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`, dirColor)}
-            ${tooltipRow('均价', fmtPrice(avgPrices[idx]), '#c07ff0')}
-            ${tooltipRow('该分钟量', fmtVol(p.volume), '#8b93a1')}
+            ${tooltipRow('均价', fmtPrice(avgPrices[idx]), C.ma[2])}
+            ${tooltipRow('该分钟量', fmtVol(p.volume), C.axisText)}
           </div>`;
         },
       },
-      axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: '#3a4351' } },
+      axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: C.axis } },
       series: [
         {
           name: '价格',
@@ -253,8 +256,8 @@ export default function IntradayChart({
             color: {
               type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
               colorStops: tone === UP
-                ? [{ offset: 0, color: 'rgba(239,83,80,0.28)' }, { offset: 1, color: 'rgba(239,83,80,0.01)' }]
-                : [{ offset: 0, color: 'rgba(31,192,143,0.28)' }, { offset: 1, color: 'rgba(31,192,143,0.01)' }],
+                ? [{ offset: 0, color: hexToRgba(C.up, 0.28) }, { offset: 1, color: hexToRgba(C.up, 0.01) }]
+                : [{ offset: 0, color: hexToRgba(C.down, 0.28) }, { offset: 1, color: hexToRgba(C.down, 0.01) }],
             },
           },
           z: 3,
@@ -269,16 +272,16 @@ export default function IntradayChart({
               ...(base == null ? [] : [{
                 yAxis: base,
                 lineStyle: { color: PREV_LINE, type: 'dashed', width: 1 },
-                label: { formatter: `昨收 ${fmtPrice(base)}`, position: 'insideEndTop', fontSize: 10, color: '#8b93a1' },
+                label: { formatter: `昨收 ${fmtPrice(base)}`, position: 'insideEndTop', fontSize: 10, color: C.axisText },
               }]),
               ...(high == null ? [] : [{
                 yAxis: high,
-                lineStyle: { color: 'rgba(239,83,80,0.55)', type: 'dashed', width: 1 },
+                lineStyle: { color: hexToRgba(C.up, 0.55), type: 'dashed', width: 1 },
                 label: { formatter: `高 ${fmtPrice(high)}`, position: 'insideEndTop', fontSize: 10, color: UP },
               }]),
               ...(low == null ? [] : [{
                 yAxis: low,
-                lineStyle: { color: 'rgba(31,192,143,0.55)', type: 'dashed', width: 1 },
+                lineStyle: { color: hexToRgba(C.down, 0.55), type: 'dashed', width: 1 },
                 label: { formatter: `低 ${fmtPrice(low)}`, position: 'insideEndBottom', fontSize: 10, color: DOWN },
               }]),
             ],
@@ -291,8 +294,8 @@ export default function IntradayChart({
           yAxisIndex: 0,
           data: avgPrices,
           showSymbol: false,
-          lineStyle: { width: 1, color: '#c07ff0', opacity: 0.9 },
-          itemStyle: { color: '#c07ff0' },
+          lineStyle: { width: 1, color: C.ma[2], opacity: 0.9 },
+          itemStyle: { color: C.ma[2] },
           z: 2,
         },
         ...(overlay && Array.isArray(overlay.values) && overlay.values.some((v) => v != null)
