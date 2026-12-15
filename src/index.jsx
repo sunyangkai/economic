@@ -33,20 +33,85 @@ function useHashRoute() {
   return route;
 }
 
+/** 菜单栏图标（16px 线性 SVG，随文字颜色变化） */
+function NavIcon({ kind }) {
+  const common = {
+    viewBox: '0 0 20 20',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.4,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': 'true',
+  };
+  if (kind === 'kline') {
+    return (
+      <svg {...common}>
+        <path d="M5 2.5v15M3 7h4v4H3zM15 3.5v13M13 8h4v4h-4z" />
+      </svg>
+    );
+  }
+  if (kind === 'volume') {
+    return (
+      <svg {...common}>
+        <path d="M4 16V9M10 16V4M16 16v-6" strokeWidth="2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M10 2.5 17 6l-7 3.5L3 6z" />
+      <path d="M3 10l7 3.5L17 10M3 14l7 3.5L17 14" />
+    </svg>
+  );
+}
+
+/**
+ * 左侧菜单栏（2026-12-15 从顶部 tab 改为侧边栏）。
+ * 桌面端固定贴左、纵向排布；≤900px 由 styles.css 收回为顶部横条。
+ */
 function Nav({ route }) {
   const tabs = [
-    { hash: '#/kline', label: 'K 线行情' },
-    { hash: '#/volume', label: '大盘量能对比' },
-    { hash: '#/etf', label: '国家队 ETF' },
+    { hash: '#/kline', label: 'K 线行情', desc: '个股 K 线 · 分时', icon: 'kline' },
+    { hash: '#/volume', label: '大盘量能对比', desc: '多指数同刻横比', icon: 'volume' },
+    { hash: '#/etf', label: '国家队 ETF', desc: '持仓与份额追踪', icon: 'etf' },
   ];
   return (
-    <nav className="app-nav">
-      <span className="app-nav-brand">数据站台</span>
-      {tabs.map((t) => (
-        <a key={t.hash} href={t.hash} className={route.startsWith(t.hash) ? 'active' : ''}>
-          {t.label}
-        </a>
-      ))}
+    <nav className="app-nav" aria-label="主导航">
+      <div className="app-nav-brand">
+        <span className="app-nav-mark" aria-hidden="true">◆</span>
+        <span className="app-nav-brand-text">
+          <span className="app-nav-name">数据站台</span>
+          <span className="app-nav-tag">投研工作台</span>
+        </span>
+      </div>
+
+      <div className="app-nav-group">
+        <span className="app-nav-label">菜单</span>
+        {tabs.map((t) => {
+          const active = route.startsWith(t.hash);
+          return (
+            <a
+              key={t.hash}
+              href={t.hash}
+              className={active ? 'active' : ''}
+              aria-current={active ? 'page' : undefined}
+              title={t.label}
+            >
+              <span className="app-nav-icon"><NavIcon kind={t.icon} /></span>
+              <span className="app-nav-text">
+                <span className="app-nav-title">{t.label}</span>
+                <span className="app-nav-desc">{t.desc}</span>
+              </span>
+            </a>
+          );
+        })}
+      </div>
+
+      <div className="app-nav-foot">
+        <span>数据仅供研究参考</span>
+        <span>不构成投资建议</span>
+      </div>
     </nav>
   );
 }
@@ -61,14 +126,16 @@ function App() {
   const [, page, segment] = route.split('/');
 
   return (
-    <>
+    <div className="app-shell">
       <Nav route={route} />
-      <Suspense fallback={<PageFallback />}>
-        {page === 'volume' ? <VolumeComparePage indexKey={segment} />
-          : page === 'etf' ? <EtfHoldingPage />
-            : <KlinePage />}
-      </Suspense>
-    </>
+      <div className="app-main">
+        <Suspense fallback={<PageFallback />}>
+          {page === 'volume' ? <VolumeComparePage indexKey={segment} />
+            : page === 'etf' ? <EtfHoldingPage />
+              : <KlinePage />}
+        </Suspense>
+      </div>
+    </div>
   );
 }
 

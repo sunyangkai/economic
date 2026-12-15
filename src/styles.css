@@ -1111,56 +1111,139 @@ body {
   font-family: var(--font-sans);
 }
 
-.app { max-width: 1380px; padding: 28px 28px 44px; }
+/* ── 页面骨架：左侧菜单栏 + 内容区（2026-12-15） ─────── */
+.app-shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  min-height: 100vh;
+}
 
-/* ── 顶部导航：纸面页眉 ─────────────────────────────── */
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+
+.app { width: 100%; max-width: 1380px; margin: 0 auto; padding: 30px 32px 48px; }
+
+/* ── 左侧菜单栏：纸面书脊 ─────────────────────────────── */
 .app-nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  height: 100vh;
+  width: 216px;
   max-width: none;
   margin: 0;
-  padding: 22px 28px 16px;
-  gap: 2px;
-  background: transparent;
-  border-bottom: 1px solid rgba(58, 48, 32, .22);
+  padding: 26px 14px 18px 20px;
+  overflow-y: auto;
+  background: linear-gradient(180deg, rgba(251, 248, 242, .92), rgba(244, 239, 230, .88));
+  border-right: 1px solid rgba(58, 48, 32, .18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .app-nav-brand {
-  margin-right: 28px;
-  padding-right: 0;
-  border-right: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+}
+.app-nav-brand::after { content: none; }
+
+.app-nav-mark {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--c-accent);
+}
+
+.app-nav-brand-text { display: flex; flex-direction: column; gap: 4px; }
+
+.app-nav-name {
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: .22em;
+  line-height: 1.1;
+  letter-spacing: .18em;
   color: var(--c-text);
 }
 
-.app-nav-brand::after {
-  content: "·";
-  margin-left: 10px;
-  color: var(--c-accent);
+.app-nav-tag {
+  font-size: 10px;
+  letter-spacing: .24em;
+  color: var(--c-text-3);
+}
+
+.app-nav-group { display: flex; flex-direction: column; gap: 4px; }
+
+.app-nav-label {
+  padding: 0 10px 8px;
+  font-size: 10px;
+  letter-spacing: .24em;
+  color: var(--c-text-3);
 }
 
 .app-nav a {
   position: relative;
-  padding: 9px 16px;
-  font-size: 13px;
-  letter-spacing: .06em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
   color: var(--c-text-2);
+  text-decoration: none;
   border: none;
-  border-radius: 0;
+  border-radius: 3px;
+  transition: color .14s, background .14s;
 }
 
-.app-nav a:hover { color: var(--c-text); background: transparent; }
-.app-nav a.active { color: var(--c-text); background: transparent; }
+.app-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--c-text-3);
+  transition: color .14s;
+}
+.app-nav-icon svg { width: 18px; height: 18px; }
 
-.app-nav a.active::after {
-  content: "";
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: -17px;
-  height: 2px;
-  background: var(--c-accent);
+.app-nav-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-nav-title { font-size: 13.5px; letter-spacing: .04em; line-height: 1.35; }
+.app-nav-desc { font-size: 11px; letter-spacing: .02em; color: var(--c-text-3); line-height: 1.35; }
+
+.app-nav a:hover {
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-gold) 8%, transparent);
+}
+.app-nav a:hover .app-nav-icon { color: var(--c-gold); }
+
+.app-nav a.active {
+  color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+.app-nav a.active .app-nav-icon { color: var(--c-accent); }
+.app-nav a.active .app-nav-title { font-weight: 600; }
+.app-nav a.active .app-nav-desc { color: color-mix(in srgb, var(--c-accent) 62%, var(--c-text-3)); }
+
+.app-nav-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: auto;
+  padding: 14px 10px 0;
+  border-top: 1px solid rgba(58, 48, 32, .12);
+  font-size: 11px;
+  letter-spacing: .03em;
+  color: var(--c-text-3);
 }
 
 /* ── 页头 ───────────────────────────────────────────── */
@@ -1319,10 +1402,54 @@ html { scrollbar-color: rgba(58, 48, 32, .28) var(--c-bg); }
 }
 
 @media (max-width: 900px) {
+  .app-shell { display: block; }
   .app { padding: 20px 16px 32px; }
-  .app-nav { padding: 16px 16px 12px; }
-  .app-nav a.active::after { bottom: -13px; }
   .app-header h1 { font-size: 26px; }
+
+  /* 窄屏：菜单栏收回为顶部毛玻璃横条（保留 active 下划线） */
+  .app-nav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    height: auto;
+    padding: 10px 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: rgba(251, 248, 242, .94);
+    border-right: none;
+    border-bottom: 1px solid rgba(58, 48, 32, .22);
+  }
+  .app-nav-brand {
+    flex: 0 0 auto;
+    margin: 0 10px 0 0;
+    padding: 0 12px 0 0;
+    border-right: 1px solid rgba(58, 48, 32, .18);
+  }
+  .app-nav-mark { display: none; }
+  .app-nav-name { font-size: 16px; letter-spacing: .14em; }
+  .app-nav-tag,
+  .app-nav-label,
+  .app-nav-desc,
+  .app-nav-foot { display: none; }
+  .app-nav-group { flex-direction: row; gap: 2px; }
+  .app-nav a { flex: 0 0 auto; gap: 6px; padding: 7px 12px; white-space: nowrap; }
+  .app-nav-icon { width: 16px; height: 16px; }
+  .app-nav-icon svg { width: 16px; height: 16px; }
+  .app-nav-title { font-size: 12.5px; white-space: nowrap; }
+  /* 窄屏下菜单项标题不换行（「K 线行情」里有空格，默认会折成两行） */
+  .app-nav-text { flex-direction: row; align-items: center; }
+  .app-nav a.active {
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--c-accent);
+  }
+}
+
+@media (max-width: 600px) {
+  .app-nav-icon { display: none; }
 }
 
 /* 涨跌着色类（替代行内 color: trendColor(...)，颜色随主题变量变化） */

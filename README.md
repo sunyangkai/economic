@@ -6,7 +6,7 @@
 
 ## 一、页面展示
 
-**入口**：`src/index.jsx`（React 挂载点）、`public/index.html`（HTML 模板）。
+**入口**：`src/index.jsx`（React 挂载点 + 左侧菜单栏：桌面端贴左纵向、≤900px 收回顶部横条）、`public/index.html`（HTML 模板）。
 
 | 位置 | 内容 |
 | --- | --- |
