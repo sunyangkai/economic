@@ -13,6 +13,10 @@
 | `src/pages/KlinePage.jsx` | K 线行情页主界面（一行「代码查询 + 快捷/叠加/筛选 三个抽屉」；左 K 线 / 右 分时图分栏；分时图 1.5 秒自动刷新） |
 | `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
 | `src/pages/EtfHoldingPage.jsx` | 国家队 ETF 持仓跟踪页（14 只样本：披露持仓 / 隐含市值 → 当前份额与占比 → 季环比、份额透视、组合份额走势） |
+| `src/pages/DocPage.jsx` | 文档研究页（`#/doc` 列表 + `#/doc/<路径>` 正文）：打开 doc/ 下的 .mdx，编译成 React 组件渲染；右侧目录从正文 h2/h3 抽 |
+| `src/components/DocMdxComponents.jsx` | 文档正文可用的自定义组件（目前只有 `<Note>`，提示 / 口径块） |
+| `src/utils/docDocs.js` | 文档路由取数：`import.meta.webpackContext` 惰性收集 doc/ 下的 .mdx |
+| `src/doc.css` | 文档正文样式（沿用页面宣纸变量；文档源文件不写样式） |
 | `src/components/NationalTeamTable.jsx` | 国家队样本明细表（可排序；倒挂识别并标「已减持≥N」） |
 | `src/components/ShareTrendChart.jsx` | 组合份额走势图（柱 = 14 只合计份额，折线 = 环比） |
 | `src/utils/historyCache.js` | 份额历史的 IndexedDB 缓存读写（首次全量、之后增量） |
@@ -35,7 +39,7 @@
 | `tools/volumeCompare.js` | 分时量能对比纯计算（两日对齐、累计曲线、同期差、按昨日节奏外推全天；`summarizeMultiIndex` 汇总多指数面板行） |
 | `tools/overlay.js` | K 线 / 分时「叠加品种」归一化纯计算（起点对齐 + 按涨跌幅映射，日 K 走 OHLC、分时走价格点；日期按字符串对齐以容忍停牌） |
 | `scripts/stockScreener.js` | 命令行选股器（市值 + 营收同比筛选，导出 CSV），`node scripts/stockScreener.js --help` |
-| `webpack.config.js` | 构建配置（devServer 端口 5180，输出 `dist/`） |
+| `webpack.config.js` | 构建配置（devServer 端口 5180，输出 `dist/`）；`.mdx` 走 `@mdx-js/loader` + remark-gfm/math + rehype-katex/slug |
 
 **命令**
 
@@ -53,6 +57,8 @@ npm run preview   # 生产模式预览，端口 5181
 | `#/volume` | 大盘分时量能对比（取上次选择的指数） |
 | `#/volume/<key>` | 直达指定指数（面板中点击任一行同样会切到这里）：`sh` `sz` `szzz` `sz50` `cyb` `hs300` `zz1000` `kc50` `kczz` `bj50` `all`（沪深两市合计） |
 | `#/etf` | 国家队 ETF 持仓跟踪（2025Q4 汇金合计持有 >50% 的 14 只样本） |
+| `#/doc` | 文档研究列表（已迁移为 .mdx 的文档） |
+| `#/doc/<路径>` | 文档正文（如 `#/doc/估值理论/估值模型`） |
 
 > 面板口径：顶部表格一次拉齐 11 个指数（`getIndexTrendsBatch`，4 路并发），同一时点横比；
 > 「同期差」= 今日此刻累计 ÷ 昨日同一分钟累计 − 1，「推算全天」= 按昨日「同刻占全天比例」外推，
@@ -121,6 +127,7 @@ doc/研报/README.md             ← 申万分类索引 + 覆盖地图
 - 四层结构：L1 方法层 → L2 领域知识 → L3 公司事实 → L4 输出层；引用方向单一，知识库永不引用报告。
 - 路径约定：跨目录引用一律写**项目根相对路径**（如 `doc/知识库/宏观/`），禁止 `../../../` 相对链。
 - 行业归属唯一数据源：`doc/研报/industry-map.json`，索引与校验由 `node tools/swIndustry.js` 生成。
+- **文档可网页化（2026-12-15 试行）**：`doc/` 下的文档逐篇由 `.md` 迁移为 `.mdx`，在页面 `#/doc/<路径>` 直接阅读（如 `#/doc/估值理论/估值模型`）；样式统一在 `src/doc.css`，写法见 `doc/README.md`「文档网页化」。
 
 ## 三、共享底座（两侧通用）
 

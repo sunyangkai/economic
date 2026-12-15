@@ -8,6 +8,8 @@ import './styles.css';
  *   #/volume            → 大盘分时量能对比（指数取上次选择）
  *   #/volume/<indexKey> → 直接打开指定指数，便于收藏 / 分享
  *   #/etf               → 国家队 ETF 持仓跟踪
+ *   #/doc               → 文档研究列表
+ *   #/doc/<路径>        → 文档页（doc/ 下的 .mdx，如 #/doc/估值理论/估值模型）
  *
  * 页面一律按路由懒加载（React.lazy + 动态 import）：三个页面各自带着自己的 ECharts 图表代码，
  * 全部打进主包会让首屏无谓地等国家队 / 量能页的图表代码。
@@ -16,6 +18,7 @@ import './styles.css';
 const KlinePage = lazy(() => import('./pages/KlinePage.jsx'));
 const VolumeComparePage = lazy(() => import('./pages/VolumeComparePage.jsx'));
 const EtfHoldingPage = lazy(() => import('./pages/EtfHoldingPage.jsx'));
+const DocPage = lazy(() => import('./pages/DocPage.jsx'));
 
 const DEFAULT_ROUTE = '#/kline';
 
@@ -58,6 +61,14 @@ function NavIcon({ kind }) {
       </svg>
     );
   }
+  if (kind === 'doc') {
+    return (
+      <svg {...common}>
+        <path d="M5 3h7l3 3v11H5z" />
+        <path d="M8 9h5M8 12h5M8 15h3" />
+      </svg>
+    );
+  }
   return (
     <svg {...common}>
       <path d="M10 2.5 17 6l-7 3.5L3 6z" />
@@ -75,6 +86,7 @@ function Nav({ route }) {
     { hash: '#/kline', label: 'K 线行情', desc: '个股 K 线 · 分时', icon: 'kline' },
     { hash: '#/volume', label: '大盘量能对比', desc: '多指数同刻横比', icon: 'volume' },
     { hash: '#/etf', label: '国家队 ETF', desc: '持仓与份额追踪', icon: 'etf' },
+    { hash: '#/doc', label: '文档研究', desc: '估值模型 · 公司报告', icon: 'doc' },
   ];
   return (
     <nav className="app-nav" aria-label="主导航">
@@ -123,16 +135,19 @@ function PageFallback() {
 
 function App() {
   const route = useHashRoute();
-  const [, page, segment] = route.split('/');
+  const [, page, ...rest] = route.split('/');
+  const segment = rest[0] || '';
+  const docPath = rest.join('/');
 
   return (
     <div className="app-shell">
       <Nav route={route} />
       <div className="app-main">
         <Suspense fallback={<PageFallback />}>
-          {page === 'volume' ? <VolumeComparePage indexKey={segment} />
-            : page === 'etf' ? <EtfHoldingPage />
-              : <KlinePage />}
+          {page === 'doc' ? <DocPage docPath={docPath} />
+            : page === 'volume' ? <VolumeComparePage indexKey={segment} />
+              : page === 'etf' ? <EtfHoldingPage />
+                : <KlinePage />}
         </Suspense>
       </div>
     </div>

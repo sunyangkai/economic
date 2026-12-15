@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeSlug from 'rehype-slug';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,8 +39,37 @@ export default (env = {}, argv = {}) => {
           },
         },
         {
+          // doc/ 下的文档：源文件是 .mdx（Markdown + 少量原生标签），构建期编译成 React 组件。
+          // 不产出、不提交 HTML 副本；样式由 src/doc.css 统一负责。
+          test: /\.mdx$/,
+          use: [
+            {
+              loader: 'babel-loader',
+              options: {
+                cacheDirectory: true,
+                presets: [
+                  ['@babel/preset-env', { targets: 'defaults' }],
+                  ['@babel/preset-react', { runtime: 'automatic' }],
+                ],
+              },
+            },
+            {
+              loader: '@mdx-js/loader',
+              options: {
+                remarkPlugins: [remarkGfm, remarkMath],
+                rehypePlugins: [rehypeKatex, rehypeSlug],
+              },
+            },
+          ],
+        },
+        {
           test: /\.css$/,
           use: ['style-loader', 'css-loader'],
+        },
+        {
+          // KaTeX 公式字体（katex.min.css 通过 url() 引用）
+          test: /\.(woff2?|ttf|otf)$/,
+          type: 'asset/resource',
         },
       ],
     },

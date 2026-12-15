@@ -22,7 +22,7 @@
 - **估值计算统一用 `tools/valuation.js`**（三段式模型的可执行实现，含 CLI 情景生成器）：
   - `node tools/valuation.js --help` 看用法；
   - `node tools/valuation.js <spec.json>` 直接输出可粘贴进研报的 markdown 情景表（θ 情景表 / 增速情景表）；
-  - 模型定义见 `doc/估值理论/估值模型.md`，写研报估值章节时两者配合使用。
+  - 模型定义见 `doc/估值理论/估值模型.mdx`，写研报估值章节时两者配合使用。
   - **例外一——保险与综合金融集团不用此模型**：寿险/健康险主体的利润由准备金与精算假设驱动、可分配性受偿付能力约束，不是可分派现金的合格代理。这类公司（如中国平安）改用 `doc/估值理论/保险公司估值.md`（EV / NBV + SOTP 分部估值）；纯财险公司仍可用统一模型。
   - **例外二——商业银行不用此模型**：利润被拨备计提调节、增长受资本充足率约束、净资产是估值分母。改用 `doc/估值理论/银行估值.md`（P/B—ROE 相对估值锚 + 剩余收益）。综合金融集团的银行分部同样用后者（见 `保险公司估值.md` §3.2）。
   - **周期股（钢铁/化工/煤炭/有色/建材/航运/养殖/面板等）仍用统一模型，但必须加读 `doc/估值理论/周期股估值.md`**：解决"①周期位置（供需平衡表 + 出清信号）②`NP_adj,0` 用覆盖完整产能周期（≥7 年）的正常化利润、不用 TTM 或周期高点"两个前置问题；PB—ROE / EV/EBITDA / 重置成本 / NAV / 股息率只作交叉验证，不替换主方程。
@@ -35,7 +35,13 @@
   - `node tools/swIndustry.js --index` 由 map 生成 `doc/研报/README.md` 的分类索引，**不要手写索引表**；
   - `node tools/swIndustry.js --new <公司>` 打印新公司该建的三处目录路径；
   - 新增公司 / 申万调整分类时：只改 `doc/研报/industry-map.json`，再跑 `--check` 对齐，不在正文里手工判断行业。
-- **不产出网页研报**（2026-09-10 起废弃）：`tools/md2html.js` 与 `doc/网页研报/` 已整体删除，禁止重新生成 HTML 版研报、禁止重建 `doc/网页研报/`；报告一律以 markdown 交付（`doc/研报/`）。
+- **文档网页化（2026-12-15 试行，取代此前的「不产出网页研报」）**：
+  - `doc/` 下的文档可以**逐篇**从 `.md` 迁到 `.mdx`（`git mv`，内容不变），迁走一篇就少一篇 md，**不保留两份**；未迁移的仍是 `.md`，引用按实际后缀写。
+  - `.mdx` 是**文档本体**，不是网页研报副本：源文件仍按模板规范用 Markdown 写，需要时插入**原生语义标签**（`<details>` `<figure>` `<mark>` `<kbd>` `<dl>` 等）或登记过的组件（目前只有 `<Note>`）来丰富正文；**禁止** `style=`、`<style>`、`<script>`、事件属性、行首 `import`/`export` 与 `{…}` 表达式。
+  - 样式一律进 `src/doc.css`（与页面同一套宣纸变量），文档里不写颜色 / 间距等样式，也不写约定之外的 class；渲染由 `src/pages/DocPage.jsx` 负责，路由 `#/doc/<路径>`（侧栏「文档研究」）。
+  - 页面构建：`webpack.config.js` 的 `.mdx` 规则（`@mdx-js/loader` + `remark-gfm` + `remark-math` + `rehype-katex` + `rehype-slug`）；**不产出、不提交编译后的 HTML**。
+  - 旧的 `tools/md2html.js` 与 `doc/网页研报/` 仍然不存在、不要重建（「网页研报」指当年那套批量生成 HTML 副本，与本条不是一回事）。
+  - 正文里 `<数字`（如 `<2%`）必须写成 `&lt;`，否则 MDX 编译失败；迁移时顺手改（`doc/估值理论/估值模型.mdx` 已有两处示范）。
 - **研报图表统一用 `tools/chart.js`**（纯计算，不取外部数据）：
   - `npm run chart -- <spec.json>` 出图，`--scale N` 覆盖倍率；`node tools/chart.js --help` 看用法；**只出 PNG，不产出 SVG**；
   - 管线是 `spec JSON → ECharts SSR（SVG）→ resvg → PNG`，**纯 Node，不需要 Python / 浏览器 / matplotlib**；中文与负号服务端直接渲染正确；

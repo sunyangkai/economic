@@ -1,0 +1,328 @@
+/* ═══════════════════════════════════════════════════════════════
+   文档（doc/ 下 .mdx）正文样式 —— 与页面同一套宣纸变量（styles.css :root）
+   源文档只写 Markdown + 原生语义标签 + 少量约定 class；样式一律写在这里。
+   约定 class：.doc-note（提示块，配合 type 变体）、.up / .down（红涨绿跌）
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 文档页骨架：正文 + 右侧目录 ───────────────────────── */
+.doc-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 36px;
+  align-items: start;
+  max-width: 1480px;
+  padding: 30px 40px 60px;
+}
+
+.doc-crumb {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--c-text-3);
+}
+.doc-crumb a { color: var(--c-text-2); text-decoration: none; border-bottom: 1px solid transparent; }
+.doc-crumb a:hover { color: var(--c-accent); border-bottom-color: var(--c-accent); }
+.doc-crumb span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 正文纸面 ─────────────────────────────────────────── */
+.doc {
+  grid-column: 1;
+  min-width: 0;
+  max-width: 980px;
+  padding: 48px 64px 56px;
+  background: var(--c-card);
+  border: 1px solid rgba(58, 48, 32, .14);
+  border-radius: 4px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 10px 26px -22px rgba(58, 48, 32, .4);
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--c-text);
+}
+
+.doc h1 {
+  margin: 0 0 22px;
+  padding-bottom: 14px;
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .04em;
+  color: #221d13;
+  border-bottom: 1px solid rgba(58, 48, 32, .22);
+}
+
+.doc h2 {
+  margin: 44px 0 16px;
+  padding-top: 20px;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .04em;
+  color: #221d13;
+  border-top: 1px solid rgba(58, 48, 32, .22);
+}
+.doc > h2:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+
+.doc h3 {
+  margin: 30px 0 10px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: .03em;
+  color: #2a2418;
+}
+
+.doc h4 {
+  margin: 24px 0 8px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #2a2418;
+}
+
+.doc h5, .doc h6 { margin: 18px 0 6px; font-size: 14.5px; font-weight: 700; }
+
+.doc p { margin: 10px 0; }
+.doc > p:first-of-type { margin-top: 0; }
+
+.doc a {
+  color: var(--c-accent);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-accent) 30%, transparent);
+}
+.doc a:hover { border-bottom-color: var(--c-accent); }
+
+.doc strong { font-weight: 700; color: #1f1a10; }
+.doc em { font-style: italic; color: #3a3327; }
+.doc del { color: var(--c-text-3); }
+
+.doc ul, .doc ol { margin: 10px 0; padding-left: 1.5em; }
+.doc li { margin: 4px 0; }
+.doc li > ul, .doc li > ol { margin: 4px 0; }
+.doc li > p { margin: 4px 0; }
+
+.doc hr {
+  margin: 30px 0;
+  border: none;
+  border-top: 1px solid rgba(58, 48, 32, .18);
+}
+
+/* 行内代码与代码块 */
+.doc code {
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: .88em;
+  color: #6b4a1f;
+  background: color-mix(in srgb, var(--c-gold) 9%, transparent);
+  border-radius: 3px;
+}
+
+.doc pre {
+  margin: 16px 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: #f0e9dc;
+  border: 1px solid rgba(58, 48, 32, .12);
+  border-radius: 4px;
+  line-height: 1.6;
+}
+.doc pre code {
+  padding: 0;
+  background: transparent;
+  color: #3a3327;
+  font-size: 13px;
+}
+
+/* 引用块：朱砂左边线（报告头注、口径提示） */
+.doc blockquote {
+  margin: 16px 0;
+  padding: 12px 18px;
+  font-size: 14px;
+  color: #4d4437;
+  background: #f7f2e9;
+  border-left: 2px solid var(--c-accent);
+}
+.doc blockquote p { margin: 6px 0; }
+.doc blockquote p:first-child { margin-top: 0; }
+.doc blockquote p:last-child { margin-bottom: 0; }
+.doc blockquote blockquote { margin: 8px 0; background: transparent; }
+
+/* 表格：细线、表头小字、数字等宽 */
+.doc table {
+  width: 100%;
+  margin: 18px 0;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.doc th {
+  padding: 8px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: #6b6355;
+  text-align: left;
+  border-bottom: 1.5px solid rgba(58, 48, 32, .35);
+  vertical-align: bottom;
+}
+.doc td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(58, 48, 32, .1);
+  vertical-align: top;
+}
+/* remark-gfm 的表对齐由编译器写成 style="text-align:…"，这里不用再接管 */
+.doc tbody tr:hover { background: color-mix(in srgb, var(--c-gold) 6%, transparent); }
+.doc td strong { color: #1f1a10; }
+.doc table code { white-space: nowrap; }
+
+/* 提示块（<Note> 组件 / <aside class="doc-note">） */
+.doc aside.doc-note {
+  margin: 18px 0;
+  padding: 12px 18px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #4d4437;
+  background: color-mix(in srgb, var(--c-gold) 7%, var(--c-card));
+  border-left: 2px solid var(--c-gold);
+}
+.doc aside.doc-note-warn {
+  background: color-mix(in srgb, var(--c-accent) 6%, var(--c-card));
+  border-left-color: var(--c-accent);
+}
+.doc aside.doc-note-tip {
+  background: color-mix(in srgb, var(--c-down) 6%, var(--c-card));
+  border-left-color: var(--c-down);
+}
+.doc aside.doc-note p:first-child { margin-top: 0; }
+.doc aside.doc-note p:last-child { margin-bottom: 0; }
+
+/* 原生语义标签：折叠附录 / 定义列表 / 高亮 / 键盘 */
+.doc details {
+  margin: 16px 0;
+  padding: 10px 16px;
+  background: rgba(58, 48, 32, .025);
+  border: 1px solid rgba(58, 48, 32, .14);
+  border-radius: 4px;
+}
+.doc details[open] { padding-bottom: 16px; }
+.doc summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--c-text-2);
+}
+.doc summary:hover { color: var(--c-accent); }
+.doc details > :not(summary) { margin-top: 12px; }
+
+.doc dl { margin: 14px 0; }
+.doc dt { margin-top: 10px; font-weight: 700; color: #2a2418; }
+.doc dd { margin: 4px 0 0 1.2em; color: var(--c-text-2); }
+
+.doc mark {
+  padding: 0 3px;
+  color: #2a2418;
+  background: color-mix(in srgb, var(--c-gold) 28%, transparent);
+}
+.doc kbd {
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: .82em;
+  color: var(--c-text-2);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border-2);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+
+/* 涨跌着色（源文档约定 class，替代原先的内联 style） */
+.doc .up { color: var(--c-up); }
+.doc .down { color: var(--c-down); }
+.doc .up, .doc .down { font-variant-numeric: tabular-nums; }
+
+/* 图片（若文档引用） */
+.doc img { max-width: 100%; height: auto; border-radius: 3px; }
+.doc figure { margin: 18px 0; }
+.doc figcaption { margin-top: 8px; font-size: 12px; color: var(--c-text-3); text-align: center; }
+
+/* 公式：KaTeX 自带排版，这里只让它贴合纸面 */
+.doc .katex { font-size: 1.04em; }
+.doc .katex-display {
+  margin: 18px 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.doc .katex-display > .katex { color: #2a2418; }
+.doc .katex-display .katex-html { padding: 2px 0; }
+
+/* ── 右侧目录 ─────────────────────────────────────────── */
+.doc-toc {
+  position: sticky;
+  top: 24px;
+  grid-column: 2;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding-left: 14px;
+  border-left: 1px solid rgba(58, 48, 32, .14);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.doc-toc-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  letter-spacing: .22em;
+  color: var(--c-text-3);
+}
+.doc-toc a {
+  display: block;
+  padding: 3px 0;
+  color: var(--c-text-2);
+  text-decoration: none;
+  border: none;
+}
+.doc-toc a:hover { color: var(--c-accent); }
+.doc-toc a.lv3 { padding-left: 12px; font-size: 12px; color: var(--c-text-3); }
+
+/* ── 文档索引页（#/doc） ─────────────────────────────── */
+.doc-index .doc-group { margin-bottom: 26px; }
+.doc-index .doc-group h2 {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  letter-spacing: .04em;
+  border-bottom: 1px solid rgba(58, 48, 32, .22);
+}
+.doc-index .doc-group ul { margin: 0; padding: 0; list-style: none; }
+.doc-index .doc-group li {
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(58, 48, 32, .1);
+}
+.doc-index .doc-group a {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text);
+  text-decoration: none;
+}
+.doc-index .doc-group a:hover { color: var(--c-accent); }
+.doc-index-foot { margin-top: 26px; font-size: 12.5px; color: var(--c-text-3); }
+
+/* ── 窄屏 ─────────────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .doc-page { display: block; padding: 24px 28px 48px; }
+  .doc-toc { display: none; }
+}
+@media (max-width: 700px) {
+  .doc-page { padding: 18px 14px 36px; }
+  .doc { padding: 24px 18px 32px; font-size: 14.5px; }
+  .doc h1 { font-size: 26px; }
+  .doc h2 { font-size: 20px; }
+  .doc table { font-size: 12.5px; }
+  .doc th, .doc td { padding: 6px 7px; }
+}

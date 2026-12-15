@@ -20,7 +20,7 @@
  *   ③ 知识库卡目录必须落在 map 内的同一行业路径上（允许稀疏，不要求每家有卡）
  *   ④ 同一二级行业名不得挂在两个不同一级行业下（抓错名/错位）
  *   ⑤ 一级/二级名相对已核实清单是否有新增（新增只告警，提示核对申万口径）
- *   ⑥ 全库文本文件（md / js / json）里的 doc/ 路径文本是否真实存在（治"公司变多导致链接腐烂"）
+ *   ⑥ 全库文本文件（md / mdx / js / json）里的 doc/ 路径文本是否真实存在（治"公司变多导致链接腐烂"）
  */
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
@@ -87,25 +87,30 @@ function walkIndustryTree(root) {
   return out;
 }
 
-/** 契约：报告目录内只允许 <公司>.md / 财报跟踪 / 定期报告原文件 */
+/** 契约：报告目录内只允许 <公司>.md 或 <公司>.mdx（2026-12-15 起可逐篇迁移）/ 财报跟踪 / 定期报告原文件 */
 function checkReportDirContents(company, dir, errors) {
-  const allowed = new Set([`${company}.md`, '财报跟踪', '定期报告原文件']);
+  const allowed = new Set([`${company}.md`, `${company}.mdx`, '财报跟踪', '定期报告原文件']);
   for (const item of readdirSync(dir)) {
     if (item.startsWith('.')) continue; // .DS_Store 等系统噪音，已 gitignore
     if (!allowed.has(item)) errors.push(`报告目录出现契约外的第 4 项：${dir}/${item}`);
   }
-  if (!existsSync(`${dir}/${company}.md`)) errors.push(`缺主报告文件：${dir}/${company}.md`);
+  if (!existsSync(`${dir}/${company}.md`) && !existsSync(`${dir}/${company}.mdx`)) {
+    errors.push(`缺主报告文件：${dir}/${company}.md（或 .mdx）`);
+  }
 }
 
-/** ⑥ 全库文本文件（md / js / json）中的 doc/ 路径文本存在性 */
+/** ⑥ 全库文本文件（md / mdx / js / json）中的 doc/ 路径文本存在性 */
 function checkDocPaths(root, errors, warnings) {
-  const files = execSync('git ls-files -z "*.md" "*.js" "*.json"', { cwd: root, encoding: 'utf8' })
+  const files = execSync('git ls-files -z "*.md" "*.mdx" "*.js" "*.json"', { cwd: root, encoding: 'utf8' })
     .split('\0').filter(Boolean);
   const RE = /doc\/[^\s`"'()（）｜|、，。；：\[\]<>*]+/g;
   let checked = 0;
   for (const f of files) {
     const text = readFileSync(`${root}/${f}`, 'utf8');
-    for (const raw of text.match(RE) || []) {
+    for (const m of text.matchAll(RE)) {
+      // 跳过 `#/doc/...` 路由示例：那是页面路由，不是文件路径
+      if (text.slice(Math.max(0, m.index - 2), m.index) === '#/') continue;
+      const raw = m[0];
       const p = raw.replace(/[.,;:]+$/, '').replace(/\/$/, '');
       if (p.includes('…')) continue; // 省略号式的示意路径，不是真引用
       if (ALLOW_MISSING.some((a) => p === a || p.startsWith(a))) continue;
