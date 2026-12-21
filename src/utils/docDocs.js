@@ -36,12 +36,27 @@ export function hasDoc(routePath) {
   return Boolean(findDoc(routePath));
 }
 
+// 已分享的旧地址仍可访问，面包屑与正文相对链接统一使用新路径。
+const methodAliases = new Map([
+  ['投研方法/主报告规范', '投研方法/公司研究方法'],
+  ['投研方法/行业研究框架', '投研方法/行业研究方法'],
+  ['投研方法/财报跟踪规范', '投研方法/跟踪报告写作方法'],
+  ['投研方法/财报跟踪与复盘', '投研方法/跟踪报告写作方法'],
+  ['投研方法/README', '投研方法/研报通用规范'],
+  ['投研方法/成稿自检清单', '投研方法/研报数据复核清单'],
+]);
+
+export function normalizeDocRoute(routePath) {
+  const route = decodeURIComponent(String(routePath || ''))
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\.mdx?$/, '')
+    .replace(/^研报\/研报模板\//, '投研方法/');
+  return methodAliases.get(route) || route;
+}
+
 /** 路由 → { key, load }；找不到返回 null */
 export function findDoc(routePath) {
-  const clean = decodeURIComponent(String(routePath || ''))
-    .replace(/^\/+|\/+$/g, '')
-    .replace(/\.mdx$/, '')
-    .replace(/^研报\/研报模板\//, '投研方法/');
+  const clean = normalizeDocRoute(routePath);
   if (!clean) return null;
   const keys = ctx.keys();
   const want = `./${clean}.mdx`;

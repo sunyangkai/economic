@@ -29,7 +29,7 @@ function industryTitle(primary, secondary) {
 
 /**
  * 把 doc/ 下的文档路径翻译成列表页的分类元数据。
- * @param {string} route 形如 `投研方法/主报告规范`
+ * @param {string} route 形如 `投研方法/公司研究方法`
  */
 export function classifyDoc(route) {
   const clean = String(route || '').replace(/\.mdx$/, '').replace(/^\/+|\/+$/g, '');

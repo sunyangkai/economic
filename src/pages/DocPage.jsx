@@ -1,14 +1,9 @@
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import docComponents from '../components/DocMdxComponents.jsx';
-import { findDoc, listDocs, hasDoc, resolveDocHref } from '../utils/docDocs.js';
+import { findDoc, listDocs, hasDoc, normalizeDocRoute, resolveDocHref } from '../utils/docDocs.js';
 import { buildDocIndex, docBreadcrumb, docSearchText } from '../utils/docTaxonomy.js';
 import '../doc.css';
 import 'katex/dist/katex.min.css';
-
-/** 取路由里可读的文档路径：去掉末尾 .mdx、还原百分号编码 */
-function prettyPath(docPath) {
-  return decodeURIComponent(String(docPath || '')).replace(/\.mdx$/, '');
-}
 
 /**
  * 文档正文里的链接：
@@ -215,7 +210,7 @@ function DocIndex() {
  */
 export default function DocPage({ docPath }) {
   const found = useMemo(() => findDoc(docPath), [docPath]);
-  const route = prettyPath(docPath);
+  const route = normalizeDocRoute(docPath);
   const encodedRoute = route.split('/').map(encodeURIComponent).join('/');
   const crumbs = useMemo(() => docBreadcrumb(route), [route]);
 

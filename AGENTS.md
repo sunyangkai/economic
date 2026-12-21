@@ -3,13 +3,13 @@
 ## 工作流入口
 
 - `doc/` 只放已迁移的现行文档。`old/` 保留待迁移文档和待核资料，除非明确处理迁移，否则不读取、不写入、不作为研究依据。
-- 根 README.md 导航页面和研究。投研先读 doc/README.md，再读 doc/投研方法/ 下的通用规范及对应公司、跟踪或行业规范。不得以存量报告替代规范；仅为跟踪本公司旧判断而读对应成稿。
+- 根 README.md 导航页面和研究。投研先读 `doc/README.md` 选择任务，再读对应研究方法和《研报通用规范》。研究步骤与判断依据以方法文档为准，不以存量报告代替；仅为跟踪本公司旧判断而读对应成稿。
 - 从 A 股公司开始，按需补行业。默认自主完成研究，结束后才集中讨论重大分歧、关键证据缺口和无法确定的关键假设。不建底稿、公司卡、假设文件或任务档案。
 - 优先用 npm run research -- prepare <代码>。用法见 scripts/research/README.md。可直接使用 api/ 已有接口，无需另行确认；先查模块导出，不绕过封装。api/ 取外部数据，tools/ 放英文命名的纯计算和本地工具，scripts/research/ 负责编排与写入。
 - 三表显式传 years 或 reportDates，拒绝 reportType；按返回期间、披露日、币种与合并范围复核。主要指标接口单独使用。财报和官方公告为准，二手观点只交叉验证。
 - 公司资料仅 data/公司/<证券代码>/年度报告.pdf、重大事件.json，随 Git 覆盖更新。接口、提取物和计算表不入库。行业归属唯一来源 data/industry-map.json。新增成稿后用 node tools/swIndustry.js --index 更新索引。
 - 盈利假设、资本规划和情景由 AI 综合撰写。唯一启用的估值文档是 doc/估值理论/估值模型.mdx；计算仅用 tools/valuation.js 的 calculateValuation()。不适用则说明限制，其他模型暂停。
-- 正式研报只写一份 MDX，跨目录路径从项目根起算，同目录可用文件名。样式进 src/doc.css；数值图表用 tools/chart.js，保留 spec 与 PNG，不提交 HTML 或 SVG 副本。
+- 正式研报只写一份 MDX。路径说明与 MDX 跨目录引用从项目根起算，同目录可用文件名；普通 `.md` 链接相对于当前文件。样式进 src/doc.css；数值图表用 tools/chart.js，保留 spec 与 PNG，不提交 HTML 或 SVG 副本。
 
 ## 文件浏览约定
 

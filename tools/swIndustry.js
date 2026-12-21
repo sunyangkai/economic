@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAP_PATH = 'data/industry-map.json';
@@ -54,15 +54,16 @@ function inventory(root,map) {
 
 export function renderIndex(root = '.') {
   const { covered,industry } = inventory(root,loadMap(root));
+  const href = file => posix.relative(posix.dirname(INDEX_PATH),file);
   const lines = ['# 研究报告','', '> 由 `node tools/swIndustry.js --index` 按现有成稿生成。登记分类不代表已覆盖。', '',
     `## 公司研究（${covered.length} 家）`, ''];
   for (const c of covered) {
-    const tracks = c.tracks.map(f => `[${f.split('/').pop().slice(0,-4)}](${f})`).join('、');
-    lines.push(`- ${c.sw_l1} / ${c.sw_l2} · [${c.name}（${c.code}）](${c.main})${tracks ? '：' + tracks : ''}`);
+    const tracks = c.tracks.map(f => `[${f.split('/').pop().slice(0,-4)}](${href(f)})`).join('、');
+    lines.push(`- ${c.sw_l1} / ${c.sw_l2} · [${c.name}（${c.code}）](${href(c.main)})${tracks ? '：' + tracks : ''}`);
   }
   if (!covered.length) lines.push('暂无公司主报告。');
   lines.push('', `## 行业研究（${industry.length} 篇）`, '');
-  for (const f of industry) lines.push(`- [${f.slice('doc/研报/行业/'.length,-4)}](${f})`);
+  for (const f of industry) lines.push(`- [${f.slice('doc/研报/行业/'.length,-4)}](${href(f)})`);
   if (!industry.length) lines.push('暂无独立行业报告。');
   return lines.join('\n')+'\n';
 }
@@ -73,18 +74,21 @@ function checkLinks(root,errors) {
     if (!/\.mdx?$/.test(f) || !existsSync(join(root,f))) continue;
     const text = readFileSync(join(root,f),'utf8').replace(/```[\s\S]*?```/g,'');
     const targets = new Set();
-    for (const [,target] of text.matchAll(/`((?:doc|data)\/[^`\n]+)`/g)) targets.add(target);
-    for (const [,target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-      if (!/^(?:[a-z]+:|#|\/\/)/i.test(target)) targets.add(target);
-    }
-    for (const [,path] of text.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) if (!path.includes(':')) targets.add(path);
-    for (const target of targets) {
+    function record(target,base) {
+      if (/^(?:[a-z]+:|#|\/\/)/i.test(target)) return;
       const path = target.split(/[?#]/)[0];
-      if (!path || /[<>…*]|\.\.\.|\s/.test(path)) continue;
-      const project = /^(doc|data)\//.test(path);
-      if (!project && !f.endsWith('mdx') && !f.startsWith('doc/研报/') && !f.startsWith('doc/投研方法/') && !/\.(png|jpg|pdf)$/.test(path)) continue;
+      if (!path || /[<>…*]|\.\.\.|\s/.test(path)) return;
+      targets.add(join(base,path));
+    }
+    // 行内代码按项目根解析；普通 Markdown 链接从当前文档起算，MDX 另支持站内 doc/ 路由。
+    for (const [,target] of text.matchAll(/`((?:doc|data)\/[^`\n]+)`/g)) record(target,'');
+    for (const [,target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      record(target, f.endsWith('.mdx') && target.startsWith('doc/') ? '' : dirname(f));
+    }
+    for (const [,path] of text.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) record(path,/^(doc|data)\//.test(path) ? '' : dirname(f));
+    for (const path of targets) {
       count++;
-      if (!existsSync(join(root,project ? '' : dirname(f),path))) errors.push(`路径不存在：${f} → ${path}`);
+      if (!existsSync(join(root,path))) errors.push(`路径不存在：${f} → ${path}`);
     }
   }
   return count;
@@ -102,7 +106,7 @@ export function check(root = '.') {
     if (!VERIFIED_L1.includes(l1) || !VERIFIED_L2.includes(l2)) warnings.push(`待确认申万分类：${l1}/${l2}`);
   }
   const {company,covered,industry} = inventory(root,map);
-  const allowed = new Set(covered.flatMap(c => [c.main,...c.tracks.filter(f => /\/财报跟踪\/\d{4}(一季报|中报|三季报|年报)\.mdx$/.test(f))]));
+  const allowed = new Set(covered.flatMap(c => [c.main,...c.tracks.filter(f => /\/财报跟踪\/\d{4}(中报|三季报)\.mdx$/.test(f))]));
   for (const f of company) if (!allowed.has(f)) errors.push(`公司分类、主报告或跟踪文件名异常：${f}`);
   for (const f of files(root,'data/公司')) {
     const [, ,code,name,...rest] = f.split('/');
