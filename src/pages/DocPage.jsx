@@ -96,8 +96,7 @@ function DocContent({ Content, route, linkRoute }) {
 
 /**
  * 文档列表（#/doc）：当前只列已迁移为 MDX 的文档。
- * 不按物理目录平铺，而是按 doc/README 的四层结构分类：
- * 方法层 / 知识库 / 公司事实 / 研究报告 / 其他；分类规则见 utils/docTaxonomy.js。
+ * 分类规则见 utils/docTaxonomy.js。
  */
 function DocIndex() {
   const allDocs = useMemo(() => listDocs(), []);
@@ -127,7 +126,7 @@ function DocIndex() {
       <header className="app-header">
         <h1>文档研究</h1>
         <span className="app-header-note">
-          按 doc/README 四层结构分类 · 已迁移为 .mdx 的文档 {allDocs.length} 篇
+          共 {allDocs.length} 篇
         </span>
       </header>
 
@@ -202,7 +201,7 @@ function DocIndex() {
       ))}
 
       <p className="doc-index-foot">
-        仅列出已迁移为 <code>.mdx</code> 的文档；分类按 <code>doc/README.md</code> 的四层结构由路径自动归并。
+        仅列出 <code>.mdx</code> 文档。
         其余文档仍以 Markdown 存在，尚未迁移。
       </p>
     </div>

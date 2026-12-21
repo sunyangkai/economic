@@ -1,4 +1,6 @@
 export { getStockMainFinanceData } from './mainFinanceData.js';
+export { stockCode, getCompanyProfile, getSegments, getHistory, getFinancing, eventWindow } from './research.js';
+export { companyNotices, fetchAnnualPdf } from './cninfo.js';
 export { getStockBalanceSheet } from './balanceSheet.js';
 export { getStockIncomeStatement } from './incomeStatement.js';
 export { getStockCashFlowStatement } from './cashFlowStatement.js';

@@ -12,8 +12,7 @@
  *   node tools/pdf2text.js <pdf路径> --out <txt> --pages 1-30
  *
  * ── 文件约定 ────────────────────────────────────────────────────────
- * 官方报告 PDF 存 doc/研报/公司/<申万一级行业>/<申万二级行业>/<公司>/定期报告原文件/<报告期>.pdf；
- * 提取结果建议存 temp/（临时，用完即删）或随研报使用。
+ * 官方年报存 data/公司/<证券代码>/年度报告.pdf，文本不入库。
  *
  * 输出含分页标记 "===== 第 N 页 ====="，便于定位章节。
  */
@@ -29,7 +28,7 @@ function getDocumentParams(pdfPath) {
   const here = dirname(fileURLToPath(import.meta.url));
   const pdfjsDir = join(here, '..', 'node_modules', 'pdfjs-dist');
   return {
-    url: pdfPath,
+    ...(typeof pdfPath === 'string' ? { url: pdfPath } : { data: pdfPath.slice() }),
     cMapUrl: join(pdfjsDir, 'cmaps') + '/',
     cMapPacked: true,
     standardFontDataUrl: join(pdfjsDir, 'standard_fonts') + '/',
@@ -44,37 +43,35 @@ function getDocumentParams(pdfPath) {
  * @param {boolean}  [options.pageMarkers=true] 是否输出分页标记
  * @returns {Promise<{ text: string, numPages: number }>}
  */
-export async function extractPdfText(pdfPath, options = {}) {
-  const { pages, pageMarkers = true } = options;
-  const pdf = await pdfjsLib.getDocument(getDocumentParams(pdfPath)).promise;
-  const numPages = pdf.numPages;
+export async function withPdf(source, read) {
+  const task = pdfjsLib.getDocument(getDocumentParams(source));
+  try { return await read(await task.promise); }
+  finally { await task.destroy(); }
+}
 
-  let start = 1;
-  let end = numPages;
-  if (pages) {
-    const m = String(pages).match(/^(\d+)(?:-(\d+))?$/);
-    if (!m) throw new Error(`页范围格式错误: ${pages}（应为 "1-30"）`);
-    start = Math.max(1, Number(m[1]));
-    end = Math.min(numPages, m[2] ? Number(m[2]) : start);
-  }
+export async function pageText(pdf, number) {
+  const page = await pdf.getPage(number);
+  const { items } = await page.getTextContent();
+  return items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trimEnd();
+}
 
-  let text = '';
-  for (let i = start; i <= end; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    // 按 item.hasEOL 还原行结构（中文文本用无分隔拼接更干净）
-    let line = '';
-    for (const item of content.items) {
-      line += item.str;
-      if (item.hasEOL) {
-        text += line + '\n';
-        line = '';
-      }
+export function pageRange(pages, numPages) {
+  if (!pages) return [1, numPages];
+  const m = String(pages).match(/^(\d+)(?:-(\d+))?$/);
+  if (!m || +m[1] < 1 || +m[1] > numPages || +m[2] < +m[1]) throw new Error(`无效页码 ${pages}，共 ${numPages} 页`);
+  return [+m[1], Math.min(Number(m[2] ?? m[1]), numPages)];
+}
+
+export async function extractPdfText(pdfPath, { pages, pageMarkers = true } = {}) {
+  return withPdf(pdfPath, async pdf => {
+    const [start, end] = pageRange(pages, pdf.numPages);
+    let text = '';
+    for (let i = start; i <= end; i++) {
+      text += await pageText(pdf, i) + '\n';
+      if (pageMarkers) text += `\n===== 第 ${i} 页 =====\n`;
     }
-    if (line) text += line + '\n';
-    if (pageMarkers) text += `\n===== 第 ${i} 页 =====\n`;
-  }
-  return { text, numPages };
+    return { text, numPages: pdf.numPages };
+  });
 }
 
 const USAGE = `用法:
@@ -82,7 +79,7 @@ const USAGE = `用法:
   node tools/pdf2text.js <pdf路径> --out <txt路径>    # 输出到文件
   node tools/pdf2text.js <pdf路径> --pages 1-30      # 只提取指定页
 
-官方报告 PDF 存 doc/研报/公司/<申万一级行业>/<申万二级行业>/<公司>/定期报告原文件/；扫描版 PDF 需先 OCR。`;
+仅维护最新中文年报；扫描版 PDF 需先 OCR。`;
 
 // CLI 入口：直接执行本文件时运行（import 时不执行）
 import { pathToFileURL } from 'node:url';

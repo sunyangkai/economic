@@ -28,7 +28,7 @@
  * ── 用法 ─────────────────────────────────────────────────────────
  *   node scripts/contractLiabScreen.js                          # 默认口径，打印 TOP 60
  *   node scripts/contractLiabScreen.js --period 2026-09-30 --min-cl 5 --min-yoy 100
- *   node scripts/contractLiabScreen.js --out doc/知识库/数据/合同负债.csv --top 0
+ *   node scripts/contractLiabScreen.js --out temp/合同负债.csv --top 0
  *   node scripts/contractLiabScreen.js --no-cache               # 强制重新取数
  *
  * ── 参数 ─────────────────────────────────────────────────────────

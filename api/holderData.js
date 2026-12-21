@@ -38,7 +38,7 @@
  * ⚠ 用法：先按报告期(END_DATE)分组，再逐期列出前十大；历史数据量较大时 pageSize 传大值（如 500）。
  */
 
-import { fetchReportData, fetchReportDataWeb, buildFilter } from './request.js';
+import { fetchReportData, fetchReportDataWeb, buildFilter, collectPages } from './request.js';
 
 /** 按 SECURITY_CODE 过滤 + 报告期倒序的公共参数 */
 function buildCommonParams(seccode, { pageSize = 200 } = {}) {
@@ -58,12 +58,12 @@ function buildCommonParams(seccode, { pageSize = 200 } = {}) {
  */
 export async function getHolderNumberTrend(seccode, options = {}) {
   const { pageSize = 500 } = options;
-  const result = await fetchReportDataWeb('RPT_HOLDERNUM_DET', 'ALL', {
+  return collectPages(pageNumber => fetchReportDataWeb('RPT_HOLDERNUM_DET', 'ALL', {
+    pageNumber,
     ...buildCommonParams(seccode, { pageSize }),
     source: 'WEB',
     client: 'WEB',
-  });
-  return result.data || [];
+  }));
 }
 
 /**
@@ -73,8 +73,9 @@ export async function getHolderNumberTrend(seccode, options = {}) {
  * @returns {Promise<object[]>} data 数组，按报告期倒序、期内按名次排列
  */
 export async function getTopFreeHolders(seccode, options = {}) {
-  const result = await fetchReportData('RPT_F10_EH_FREEHOLDERS', 'ALL', buildCommonParams(seccode, options));
-  return result.data || [];
+  return collectPages(pageNumber => fetchReportData('RPT_F10_EH_FREEHOLDERS', 'ALL', {
+    ...buildCommonParams(seccode, options), pageNumber,
+  }));
 }
 
 /**
@@ -84,8 +85,9 @@ export async function getTopFreeHolders(seccode, options = {}) {
  * @returns {Promise<object[]>} data 数组，按报告期倒序、期内按名次排列
  */
 export async function getTopHolders(seccode, options = {}) {
-  const result = await fetchReportData('RPT_F10_EH_HOLDERS', 'ALL', buildCommonParams(seccode, options));
-  return result.data || [];
+  return collectPages(pageNumber => fetchReportData('RPT_F10_EH_HOLDERS', 'ALL', {
+    ...buildCommonParams(seccode, options), pageNumber,
+  }));
 }
 
 /**

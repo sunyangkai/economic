@@ -14,6 +14,8 @@
  * - announcementTitle 带 <em> 高亮标签，本模块已清洗；announcementTime 为毫秒时间戳。
  */
 
+import { fetchWithRetry } from './request.js';
+
 const SEARCH_URL = 'https://www.cninfo.com.cn/new/fulltextSearch/full';
 const STATIC_BASE = 'https://static.cninfo.com.cn/';
 
@@ -36,11 +38,11 @@ function cleanTitle(title) {
     .trim();
 }
 
-/** 毫秒时间戳 → YYYY-MM-DD（本地时区） */
+/** 披露日按北京时间，不能直接截 UTC 日期。 */
 function tsToDate(ts) {
   const n = Number(ts);
   if (!Number.isFinite(n) || n <= 0) return '';
-  return new Date(n).toISOString().slice(0, 10);
+  return new Date(n + 8 * 3600000).toISOString().slice(0, 10);
 }
 
 /**
@@ -82,7 +84,7 @@ export async function searchAnnouncements(keyword, options = {}) {
     type,
   });
 
-  const response = await fetch(`${SEARCH_URL}?${query.toString()}`, {
+  const response = await fetchWithRetry(`${SEARCH_URL}?${query.toString()}`, {
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
@@ -95,12 +97,14 @@ export async function searchAnnouncements(keyword, options = {}) {
   }
 
   const json = await response.json();
+  if (json.totalAnnouncement == null && !Array.isArray(json.announcements)) throw new Error('巨潮响应无法识别');
   const rows = json.announcements || [];
   return {
     total: json.totalAnnouncement ?? 0,
-    hasMore: Boolean(json.hasMore),
+    hasMore: json.hasMore === true || Number(json.hasMore) === 1 || pageNum < Number(json.totalpages),
     totalpages: json.totalpages ?? 0,
     announcements: rows.map((r) => ({
+      id: String(r.announcementId || r.adjunctUrl || ''),
       title: cleanTitle(r.announcementTitle),
       date: tsToDate(r.announcementTime),
       time: r.announcementTime,
@@ -142,8 +146,44 @@ export async function findAnnouncements(keyword, titlePattern, options = {}) {
     for (const row of page.announcements) {
       if (test(row.title)) matched.push(row);
     }
-    if (!page.hasMore) break;
+    if (!page.hasMore) return { matched, pagesScanned, total, complete: true };
   }
 
-  return { matched, pagesScanned, total };
+  return { matched, pagesScanned, total, complete: false };
+}
+
+export async function companyNotices({ code, name }, sdate, edate) {
+  const bare = code.split('.')[0];
+  const notices = new Map();
+  const warnings = [];
+  for (const keyword of new Set([bare, name])) {
+    try {
+      const pageSize = 50;
+      const seen = new Set();
+      for (let pageNum = 1; ; pageNum++) {
+        const page = await searchAnnouncements(keyword, { sdate, edate, pageSize, pageNum });
+        for (const r of page.announcements) {
+          if (!r.id || !r.date) throw new Error('公告缺少编号或披露日期');
+          seen.add(r.id);
+          if (r.secCode === bare && r.date >= sdate && r.date <= edate) notices.set(r.id, r);
+        }
+        if (!page.hasMore) {
+          if (seen.size < page.total) throw new Error(`公告分页缺失 ${seen.size}/${page.total}`);
+          break;
+        }
+        if (!page.announcements.length || pageNum >= 80) throw new Error('公告检索截断');
+      }
+    } catch (e) { warnings.push(`${keyword}: ${e.message}`); }
+  }
+  if (!notices.size) warnings.push('未命中本公司公告，需要复核');
+  return { rows: [...notices.values()].sort((a,b) => b.time - a.time), warnings };
+}
+
+export async function fetchAnnualPdf(url) {
+  if (new URL(url).origin !== 'https://static.cninfo.com.cn') throw new Error('非巨潮 PDF 地址');
+  const response = await fetchWithRetry(url, { redirect: 'error' }, 60000);
+  if (!response.ok) throw new Error(`年报下载失败 HTTP ${response.status}`);
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (new TextDecoder().decode(data.slice(0, 5)) !== '%PDF-') throw new Error('年报并非 PDF');
+  return data;
 }

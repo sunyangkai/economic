@@ -40,7 +40,8 @@ export function hasDoc(routePath) {
 export function findDoc(routePath) {
   const clean = decodeURIComponent(String(routePath || ''))
     .replace(/^\/+|\/+$/g, '')
-    .replace(/\.mdx$/, '');
+    .replace(/\.mdx$/, '')
+    .replace(/^研报\/研报模板\//, '投研方法/');
   if (!clean) return null;
   const keys = ctx.keys();
   const want = `./${clean}.mdx`;
@@ -51,7 +52,7 @@ export function findDoc(routePath) {
 
 /**
  * 把文档源码里的站内相对链接解析成页面路由。
- * 文档按源码目录互相引用（如 `财报跟踪/2026中报.md`、`../药明康德.md`、`来源索引.md`），
+ * 文档按源码目录互相引用（如 `财报跟踪/2026中报.mdx`），
  * 这些路径在页面上要变成 `#/doc/<文档路径>`；目录链接（如 `财报跟踪/`）指向目录页。
  */
 export function resolveDocHref(href, currentRoute = '') {

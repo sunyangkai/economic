@@ -46,6 +46,8 @@
  * 旧实现把所有非 6/0/3/4/8/9 的代码一律当沪市，导致 159xxx 被拼成 sh159919、
  * 行情接口返回空——深市 ETF 全部取不到价，这是国家队 ETF 页踩到的坑。
  */
+import { fetchWithRetry } from './request.js';
+
 export function inferMarket(seccode) {
   const code = String(seccode).toLowerCase();
   if (/^[0-9]{5,6}$/.test(code)) {
@@ -66,6 +68,8 @@ export function inferMarket(seccode) {
 /** 规范化证券代码为 "市场前缀+代码"（如 "sz300760"） */
 export function normalizeSecid(seccode) {
   const code = String(seccode).trim();
+  const suffix = code.match(/^(\d{6})\.(SH|SZ|BJ)$/i);
+  if (suffix) return suffix[2].toLowerCase() + suffix[1];
   if (/^(sh|sz|bj|hk|us)/i.test(code)) return code.toLowerCase();
   return `${inferMarket(code)}${code}`;
 }
@@ -114,7 +118,7 @@ export function parseQuoteLine(line) {
 export async function getQuote(seccode) {
   const codes = Array.isArray(seccode) ? seccode : [seccode];
   const query = codes.map(normalizeSecid).join(',');
-  const response = await fetch(`https://qt.gtimg.cn/q=${query}`, {
+  const response = await fetchWithRetry(`https://qt.gtimg.cn/q=${query}`, {
     headers: { Referer: 'https://gu.qq.com/' },
   });
   if (!response.ok) {
