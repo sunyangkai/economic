@@ -494,8 +494,11 @@ const analysisConfigs = [
 ];
 
 for (const [category, title, link, groups, extra] of analysisConfigs) {
+  if (category === '货币与金融') continue;
   write(path.join(docRoot, category, '2026.mdx'), analysisFromJson(category, link, title, extra || ''));
 }
+
+await import('./renderMacroMonetary.mjs');
 
 function yearFromName(name) {
   const match = name.match(/(?:^|[^0-9])(20\d{2})(?:[^0-9]|$)/);
