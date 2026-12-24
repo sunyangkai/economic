@@ -1,0 +1,60 @@
+{
+  "schema": "macro-source.v1",
+  "country": "中国",
+  "category": "就业与居民收入",
+  "description": "城镇调查失业率、服务业生产和就业相关序列；居民收入旧资料未形成独立数据表。",
+  "updated": "2026-12-24",
+  "coverage": "旧知识库已整理内容；未在旧资料出现的期间不补零。",
+  "sources": [
+    "https://www.stats.gov.cn/sj/zxfb/202610/t20261019_1965617.html",
+    "https://www.stats.gov.cn/sj/zxfb/202610/t20261019_1965618.html",
+    "https://www.stats.gov.cn/sj/zxfb/202611/t20261116_1965842.html",
+    "https://www.stats.gov.cn/sj/zxfb/202611/t20261116_1965844.html",
+    "https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966083.html",
+    "https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966084.html"
+  ],
+  "datasets": [
+    {
+      "id": "employment_monthly_2026",
+      "label": "城镇调查失业率与服务业生产指数",
+      "source": "工业增加值/2026/2026-08.md 至 2026-11.md",
+      "columns": [
+        {
+          "key": "period",
+          "label": "期间"
+        },
+        {
+          "key": "unemployment_rate",
+          "label": "城镇调查失业率（%）"
+        },
+        {
+          "key": "service_output_yoy",
+          "label": "服务业生产指数同比（%）"
+        }
+      ],
+      "observations": [
+        {
+          "period": "2026-08",
+          "unemployment_rate": 5.3,
+          "service_output_yoy": 4.1
+        },
+        {
+          "period": "2026-09",
+          "unemployment_rate": 5.2,
+          "service_output_yoy": 4.8
+        },
+        {
+          "period": "2026-10",
+          "unemployment_rate": 5.1,
+          "service_output_yoy": 4.6
+        },
+        {
+          "period": "2026-11",
+          "unemployment_rate": 5.1,
+          "service_output_yoy": 4.3
+        }
+      ]
+    }
+  ],
+  "details": []
+}

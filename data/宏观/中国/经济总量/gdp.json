@@ -1,0 +1,56 @@
+{
+  "schema": "macro-source.v1",
+  "country": "中国",
+  "category": "经济总量",
+  "description": "GDP 总量与季度增速；当前仅迁移旧知识库已记录的 2026 年数据。",
+  "updated": "2026-12-24",
+  "coverage": "旧知识库已整理内容；未在旧资料出现的期间不补零。",
+  "sources": [
+    "总览/2026年8月.md",
+    "总览/2026年12月.md"
+  ],
+  "datasets": [
+    {
+      "id": "gdp_quarterly_2026",
+      "label": "国内生产总值增速",
+      "source": "总览/2026年8月.md、总览/2026年12月.md",
+      "columns": [
+        {
+          "key": "period",
+          "label": "期间"
+        },
+        {
+          "key": "yoy",
+          "label": "同比增速（%）"
+        },
+        {
+          "key": "note",
+          "label": "备注"
+        }
+      ],
+      "observations": [
+        {
+          "period": "2026-Q1",
+          "yoy": 5,
+          "note": null
+        },
+        {
+          "period": "2026-Q2",
+          "yoy": 4.3,
+          "note": null
+        },
+        {
+          "period": "2026-Q3",
+          "yoy": 4.5,
+          "note": "季度环比 1.2%"
+        },
+        {
+          "period": "2026-前三季度",
+          "yoy": 4.6,
+          "note": "现价总量 1,071,071 亿元"
+        }
+      ]
+    }
+  ],
+  "details": []
+}

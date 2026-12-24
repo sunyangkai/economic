@@ -1,0 +1,33 @@
+# 中国宏观研究
+
+本目录按研究功能组织，数据与分析分离。
+
+## 数据层
+
+机器可读数据统一在 [data/宏观/中国](../../../../data/宏观/中国)；每个 JSON 只维护事实、期间、单位、来源和口径，不写主观判断。
+
+## 分析层
+
+| 板块 | 年度分析 | 数据源 |
+| --- | --- | --- |
+| 经济总量 | [2026](经济总量/2026.mdx) | [GDP](../../../../data/宏观/中国/经济总量/gdp.json) |
+| 经济景气 | [2026](经济景气/2026.mdx) | [PMI](../../../../data/宏观/中国/经济景气/pmi.json) |
+| 生产供给 | [2026](生产供给/2026.mdx) | [production.json](../../../../data/宏观/中国/生产供给/production.json) |
+| 消费 | [2026](消费/2026.mdx) | [consumption.json](../../../../data/宏观/中国/消费/consumption.json) |
+| 投资 | [2026](投资/2026.mdx) | [fixed-investment.json](../../../../data/宏观/中国/投资/fixed-investment.json) |
+| 房地产 | [2026](房地产/2026.mdx) | [real-estate.json](../../../../data/宏观/中国/房地产/real-estate.json) |
+| 对外经济 | [2026](对外经济/2026.mdx) | [external.json](../../../../data/宏观/中国/对外经济/external.json) |
+| 价格与通胀 | [2026](价格与通胀/2026.mdx) | [prices.json](../../../../data/宏观/中国/价格与通胀/prices.json) |
+| 企业经营 | [2026](企业经营/2026.mdx) | [industrial-profits.json](../../../../data/宏观/中国/企业经营/industrial-profits.json) |
+| 就业与居民收入 | [2026](就业与居民收入/2026.mdx) | [employment-income.json](../../../../data/宏观/中国/就业与居民收入/employment-income.json) |
+| 货币与金融 | [2026](货币与金融/2026.mdx) | [monetary-finance.json](../../../../data/宏观/中国/货币与金融/monetary-finance.json) |
+| 财政与政府债务 | [2026](财政与政府债务/2026.mdx) | [fiscal-debt.json](../../../../data/宏观/中国/财政与政府债务/fiscal-debt.json) |
+| 政策研究 | [2026](政策研究/2026.mdx) | 不适用 |
+| 宏观总览 | [2026](宏观总览/2026.mdx) | 不适用 |
+
+## 维护规则
+
+- 新发布的数据先更新对应 JSON，再在该板块年度 MDX 的月份段落追加分析。
+- 缺失值使用 null 或不写观察值，不用 0 代替。
+- 累计值、单月值、推算值和修订值必须在字段或备注中区分。
+- 数据来源以官方发布为主，原旧文档中的二手转述只作为迁移痕迹保留。
