@@ -130,6 +130,7 @@
 - **形态**：新报告直接写 MDX；旧知识文档按需逐篇迁移，保留单一正文。网页只展示 MDX，不展示公司资料。
 - **在页面看**：本地 `npm run dev` → 打开 `#/doc`（列表：按研究用途分类为方法层 / 知识库 / 研究报告，可搜索）→ `#/doc/<路径>`，如 `#/doc/估值理论/估值模型`；也可点侧栏「文档研究」。
 - **能写什么**：Markdown + GFM + `$…$` / `$$…$$`（KaTeX），外加**原生语义标签**（`<details>` `<summary>` `<figure>` `<figcaption>` `<dl>` `<dt>` `<dd>` `<mark>` `<kbd>` `<aside class="doc-note">`）与登记过的组件（`<Note type="tip|warn">…</Note>`）。`class` 只认约定值：`doc-note` / `doc-note-warn` / `doc-note-tip` / `up` / `down` / `level`（风险等级列的居中定宽，原 `display:inline-block;min-width:3.2em` 的写法）。
+- **标题索引**：目录默认收录 `##` 和 `###`。在 `###` 章节下，若一组 `##` 标题需要作为该章的子项出现在目录中，用 `<Subsections>` 和 `</Subsections>` 包住这组内容，标签各占一行并与正文留空行。普通 `####` 小标题不进目录。
 - **不能写**：`style=`、`<style>`、`<script>`、`<iframe>`、事件属性、行首 `import` / `export`、`{…}` 表达式；颜色 / 间距一律进 `src/doc.css`。
 - **两个坑**：①正文里 `<数字`（如 `<2%`）必须写 `&lt;`，否则 MDX 编译失败；②`<details>` 要独占一行、内部 Markdown 前后留空行。
 - **链接**：MDX 跨目录用项目根相对路径（如 `doc/投研方法/公司研究方法.mdx`），同目录可用文件名。指向 MDX 的链接由页面解析成 `#/doc/…`。普通 `.md` 文件里的链接相对于当前文件所在目录。

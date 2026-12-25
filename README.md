@@ -13,8 +13,8 @@
 | `src/pages/KlinePage.jsx` | K 线行情页主界面（一行「代码查询 + 快捷/叠加/筛选 三个抽屉」；左 K 线 / 右 分时图分栏；分时图 1.5 秒自动刷新） |
 | `src/pages/VolumeComparePage.jsx` | 大盘分时量能对比页（顶部「指标 + 刷新」工具栏 → 多指数同刻面板 → 单指数昨日 vs 今日逐分钟成交走势；指数切换靠点击面板行，不再有独立 tab） |
 | `src/pages/EtfHoldingPage.jsx` | 国家队 ETF 持仓跟踪页（14 只样本：披露持仓 / 隐含市值 → 当前份额与占比 → 季环比、份额透视、组合份额走势） |
-| `src/pages/DocPage.jsx` | 文档研究页（`#/doc` 列表 + `#/doc/<路径>` 正文）：列表按研究用途（方法层 / 知识库 / 研究报告）分类并支持搜索；正文打开 doc/ 下的 .mdx 渲染，右侧目录从正文 h2/h3 抽 |
-| `src/components/DocMdxComponents.jsx` | 文档正文可用的自定义组件（目前只有 `<Note>`，提示 / 口径块） |
+| `src/pages/DocPage.jsx` | 文档研究页（`#/doc` 列表 + `#/doc/<路径>` 正文）：列表按研究用途（方法层 / 知识库 / 研究报告）分类并支持搜索；右侧目录收录正文 h2、h3 和标记了 `data-toc` 的 h4 |
+| `src/components/DocMdxComponents.jsx` | 文档组件：`<Note>` 提示块、`<Subsections>` 章内目录分组 |
 | `src/utils/docDocs.js` | 文档路由取数：`import.meta.webpackContext` 惰性收集 doc/ 下的 .mdx |
 | `src/utils/docTaxonomy.js` | 文档分类规则：把 doc/ 路径归并成研究用途（方法层 / 知识库 / 研究报告 / 其他），供列表页与文档页面包屑使用 |
 | `src/doc.css` | 文档正文样式（沿用页面宣纸变量；文档源文件不写样式） |

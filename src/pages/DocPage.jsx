@@ -33,7 +33,7 @@ function renderDocLink(route) {
   };
 }
 
-/** 右侧目录：从正文里已渲染的 h2 / h3 抽（锚点由构建期的 rehype-slug 生成） */
+/** 目录采用正文的标题层级，普通 h4 不收录。锚点由 rehype-slug 生成。 */
 function DocContent({ Content, route, linkRoute }) {
   const bodyRef = useRef(null);
   const [toc, setToc] = useState([]);
@@ -43,7 +43,7 @@ function DocContent({ Content, route, linkRoute }) {
   useEffect(() => {
     const root = bodyRef.current;
     if (!root) return;
-    const items = [...root.querySelectorAll('h2, h3')]
+    const items = [...root.querySelectorAll('h2, h3, h4[data-toc]')]
       .filter((el) => el.id)
       // KaTeX 在每个公式里同时放了 MathML（无障碍）与 HTML 渲染两份，直接取 textContent
       // 会得到「θxθx」这样的重复；目录里只取 HTML 那份的文字
@@ -77,7 +77,7 @@ function DocContent({ Content, route, linkRoute }) {
             <a
               key={t.id}
               href={`#/doc/${route}`}
-              className={t.level === 3 ? 'lv3' : undefined}
+              className={`lv${t.level}`}
               onClick={(e) => jump(e, t.id)}
             >
               {t.text}
